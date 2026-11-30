@@ -28,11 +28,15 @@ La aplicación SHALL permitir, con motores falsos, iniciar una traducción de re
 - **THEN** el proceso principal recibe al menos un evento de traducción generado por el núcleo
 
 ### Requirement: Ventanas de producto
-La aplicación SHALL ofrecer las ventanas de producto (selector de región, overlay y ajustes), cada una aislada del sistema de archivos y de Node, comunicándose con el proceso principal solo mediante una interfaz mínima y tipada.
+La aplicación SHALL ofrecer las ventanas de producto (selector de región, overlay, ajustes y transcripción), cada una aislada del sistema de archivos y de Node, comunicándose con el proceso principal solo mediante una interfaz mínima y tipada.
 
 #### Scenario: Aislamiento de las ventanas
 - **WHEN** se abre cualquier ventana de producto
 - **THEN** su código de interfaz no tiene acceso directo a Node ni al sistema de archivos y solo usa la interfaz expuesta por el proceso principal
+
+#### Scenario: Una sola ventana de transcripción
+- **WHEN** se pide abrir la ventana de Transcripción estando ya abierta
+- **THEN** pasa al frente la existente y no se crea otra
 
 ### Requirement: Flujo con motores reales
 La aplicación SHALL poder, con motores reales y modelos listos, capturar una región, reconocer y traducir su texto y mostrarlo en el overlay.
