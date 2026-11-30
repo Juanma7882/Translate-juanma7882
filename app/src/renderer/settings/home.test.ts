@@ -10,8 +10,10 @@ import {
   createLevelStore,
   levelAdvice,
   levelToPercent,
+  missingModelsSentence,
   phaseLabel,
   phaseOf,
+  showMissingModels,
   smoothLevel,
   sourceOptions,
   statusSentence,
@@ -66,6 +68,28 @@ describe('fase y texto', () => {
   test('esperando nombra el programa', () => {
     assert.equal(phaseLabel('waiting', 'firefox.exe'), 'Esperando a firefox.exe')
     assert.match(statusSentence('running', undefined, 'Audio', 'Todo el sistema'), /Traduciendo.*Audio.*Todo el sistema/)
+  })
+})
+
+describe('iniciar sin modelos', () => {
+  // `app-controller.test.ts` comprueba que un Iniciar sin modelos deja la fase en `error` con un aviso `models-missing`.
+  const missing = { code: 'models-missing' as const }
+
+  test('tras el fallo Iniciar sigue habilitado y el aviso explica qué falta', () => {
+    assert.equal(controlsFor('error').start, true, 'Iniciar no queda inerte')
+    assert.equal(showMissingModels(missing, 'error'), true)
+    assert.equal(showMissingModels(missing, 'idle'), true)
+  })
+  test('con una sesión en marcha o iniciándose no se muestra', () => {
+    for (const p of ['starting', 'running', 'paused', 'waiting'] as const) assert.equal(showMissingModels(missing, p), false, p)
+  })
+  test('otro aviso, o ninguno, no lo muestra', () => {
+    assert.equal(showMissingModels({}, 'error'), false)
+    assert.equal(showMissingModels(null, 'error'), false)
+  })
+  test('el texto lleva el tamaño cuando se conoce', () => {
+    assert.equal(missingModelsSentence('inglés → español', '312 MB'), 'Faltan modelos para inglés → español (312 MB por descargar).')
+    assert.equal(missingModelsSentence('inglés → español', null), 'Faltan modelos para inglés → español.')
   })
 })
 

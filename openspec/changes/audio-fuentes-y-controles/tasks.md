@@ -35,8 +35,10 @@
 
 - [x] 5.1 Pestaña "Inicio" (primera y por defecto): estado, modo, fuente y botones con habilitación por estado y región `aria-live`; test de lógica de botones y smoke `settings`
 - [ ] 5.2 Selector de fuente (Todo el sistema + aplicaciones, actualizado en vivo, aviso si la plataforma no lo permite); test de lógica y prueba manual
+  - Nota (2026-11-30): implementado. El refresco en vivo pasó a `renderer/settings/source-poll.ts` (cada 3 s, al volver a verse la ventana, sin solapar consultas, nada con la ventana oculta ni tras salir de Inicio) con `source-poll.test.ts`; las opciones y avisos ya estaban en `home.test.ts`. **Falta la prueba manual**: puntos 2.1, 2.2, 2.8 y 2.9 de `docs/validation/windows-audio-fuentes.md`.
 - [x] 5.3 Barra de nivel con marca del umbral, bajada suave, alternativa de texto y avisos "audio muy bajo" / "no llega audio"; tests de la lógica de avisos y contraste de estilos
-- [ ] 5.4 Iniciar sin modelos: mensaje con tamaño y salto a la pestaña Idiomas; test de que el botón no queda inerte
+- [x] 5.4 Iniciar sin modelos: mensaje con tamaño y salto a la pestaña Idiomas; test de que el botón no queda inerte
+  - `showMissingModels`/`missingModelsSentence` en `home.ts` con tests en `home.test.ts` (tras el fallo la fase es `error`, Iniciar sigue habilitado y el aviso aparece con el tamaño); el controlador ya probaba la fase y el código del aviso (`app-controller.test.ts`) y `TR_SMOKE=shell` el aviso real.
 - [x] 5.5 Ajustar smokes que abren la ventana (`TR_SMOKE=settings|shell|e2e`) y comprobar que pasan
 
 ## 6. Cierre

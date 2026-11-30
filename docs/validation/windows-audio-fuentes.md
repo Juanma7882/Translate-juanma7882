@@ -29,6 +29,8 @@ Cambio OpenSpec `audio-fuentes-y-controles`. Requiere Windows 10 2004 o posterio
 | 2.5 | Cerrar la aplicación elegida durante la sesión | Estado «esperando a <programa>» con aviso; al reabrirla y sonar, se reanuda |
 | 2.6 | Cerrar y reabrir la aplicación con la app parada y pulsar Iniciar | Se vuelve a asociar por nombre de programa |
 | 2.7 | Windows anterior a 2004 (si hay) | Mensaje claro; no se cae a «Todo el sistema» en silencio |
+| 2.8 | Sin sesión, con Inicio a la vista: cerrar una aplicación de la lista que no es la elegida | Desaparece de la lista en pocos segundos, sin tocar nada |
+| 2.9 | Lo mismo con la aplicación elegida | Sigue en la lista como «<programa> (no está sonando)» |
 
 ## 3. Controles
 
@@ -37,7 +39,7 @@ Cambio OpenSpec `audio-fuentes-y-controles`. Requiere Windows 10 2004 o posterio
 | 3.1 | Estado en reposo | Solo Iniciar habilitado |
 | 3.2 | Iniciar, Pausar, Reanudar, Reiniciar y Detener | El estado y los botones cambian; Pausar pasa a Reanudar |
 | 3.3 | Pulsar Reiniciar tres veces seguidas | Queda una única sesión (sin captura duplicada) |
-| 3.4 | Iniciar sin modelos | Explica qué falta y su tamaño, con salto a la pestaña Idiomas |
+| 3.4 | Iniciar sin modelos | Explica qué falta y su tamaño, con salto a la pestaña Idiomas; Iniciar sigue habilitado |
 | 3.5 | Cerrar y reabrir la ventana con la sesión en marcha | El estado inicial es el real, no «en reposo» |
 | 3.6 | Modo automático con una aplicación elegida | Limitación conocida: el paso de texto a audio usa todo el sistema |
 

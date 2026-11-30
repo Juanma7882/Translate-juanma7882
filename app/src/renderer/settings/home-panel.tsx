@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ModelCatalog } from 'tr-bindings'
 
-import type { AppState, AudioSourcesInfo, Notice, SettingsApi } from '../../shared/ipc.ts'
+import type { AppState, AudioSourcesInfo, Notice, SessionPhase, SettingsApi } from '../../shared/ipc.ts'
 import type { Settings, SettingsPatch } from '../../shared/settings.ts'
 import { formatBytes, languagesSummary, summarize } from './form.ts'
 import type { DownloadProgress } from './form.ts'
@@ -20,8 +20,10 @@ import {
   meterNote,
   meterStatus,
   meterText,
+  missingModelsSentence,
   modeLabel,
   phaseOf,
+  showMissingModels,
   smoothLevel,
   sourceLabel,
   sourceOptions,
@@ -35,9 +37,7 @@ import { useAudioWatch } from './audio-watch.ts'
 import { scopeForMode } from '../../shared/mode.ts'
 import { ModeRow, OverlayPositionRow, PairMenu, RegionRow } from './quick-setup.tsx'
 import { StartGuide } from './start-guide.tsx'
-
-/** Cada cuánto se refresca la lista de aplicaciones mientras la pestaña está a la vista. */
-const REFRESH_MS = 3000
+import { startSourcePoll } from './source-poll.ts'
 
 interface Props {
   api: SettingsApi
@@ -173,10 +173,10 @@ function MissingModels({
   api: SettingsApi
   settings: Settings
   notice: Notice | null
-  phase: string
+  phase: SessionPhase
   goToLanguages: () => void
 }) {
-  const shown = notice?.code === 'models-missing' && (phase === 'idle' || phase === 'error')
+  const shown = showMissingModels(notice, phase)
   const [size, setSize] = useState<string | null>(null)
   useEffect(() => {
     if (!shown) return
@@ -197,10 +197,7 @@ function MissingModels({
   return (
     <div class="notice warning" id="models-missing" role="alert">
       <p>{notice.message}</p>
-      <p>
-        Faltan modelos para {languagesSummary(settings)}
-        {size ? ` (${size} por descargar)` : ''}.
-      </p>
+      <p>{missingModelsSentence(languagesSummary(settings), size)}</p>
       <button type="button" id="go-languages" onClick={goToLanguages}>
         Ir a Idiomas
       </button>
@@ -217,30 +214,22 @@ function SourcePicker({ api, settings, active, save }: { api: SettingsApi; setti
 
   useEffect(() => {
     if (!active) return
-    let alive = true
-    let busy = false
-    const refresh = async () => {
-      if (busy || document.hidden) return
-      busy = true
-      try {
-        const next = await api.listAudioSources()
-        if (alive) {
-          setInfo(next)
-          setFailed(false)
-        }
-      } catch {
-        if (alive) setFailed(true)
-      }
-      busy = false
-    }
-    void refresh()
-    const timer = setInterval(() => void refresh(), REFRESH_MS)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      alive = false
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', refresh)
-    }
+    const poll = startSourcePoll({
+      list: () => api.listAudioSources(),
+      onList: (next) => {
+        setInfo(next)
+        setFailed(false)
+      },
+      onFailure: () => setFailed(true),
+      isHidden: () => document.hidden,
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+      onVisibilityChange: (fn) => {
+        document.addEventListener('visibilitychange', fn)
+        return () => document.removeEventListener('visibilitychange', fn)
+      },
+    })
+    return () => poll.stop()
   }, [api, active])
 
   const { options, note } = sourceOptions(info, choice, failed)

@@ -3,7 +3,7 @@
 
 import type { ModelCatalog, ModelStatusInfo } from 'tr-bindings'
 
-import type { AudioLevel, AudioSourceChoice, AudioSourcesInfo, MonitorState, SessionPhase } from '../../shared/ipc.ts'
+import type { AudioLevel, AudioSourceChoice, AudioSourcesInfo, MonitorState, Notice, SessionPhase } from '../../shared/ipc.ts'
 import { MODE_LABELS, needsRegion } from '../../shared/mode.ts'
 import type { ActiveMode, Mode } from '../../shared/mode.ts'
 import type { SavedRegion } from '../../shared/settings.ts'
@@ -93,6 +93,21 @@ export function sourceLabel(choice: AudioSourceChoice): string {
 /** Frase completa para la región `aria-live`. */
 export function statusSentence(phase: SessionPhase, waitingFor: string | undefined, mode: string, source: string): string {
   return `${phaseLabel(phase, waitingFor)}. Modo: ${mode}. Fuente de audio: ${source}.`
+}
+
+// --------------------------------------------------------------------------- modelos que faltan
+
+/**
+ * ¿Se muestra el aviso «faltan modelos» en Inicio? Solo si el último aviso es ese y no hay sesión: tras un Iniciar
+ * fallido la fase es `error`, así que el aviso aparece junto a un Iniciar que sigue habilitado (nunca inerte).
+ */
+export function showMissingModels(notice: Pick<Notice, 'code'> | null, phase: SessionPhase): boolean {
+  return notice?.code === 'models-missing' && (phase === 'idle' || phase === 'error')
+}
+
+/** Qué falta y cuánto pesa; sin tamaño (aún consultando o sin dato) se omite la cifra. */
+export function missingModelsSentence(languages: string, size: string | null): string {
+  return `Faltan modelos para ${languages}${size ? ` (${size} por descargar)` : ''}.`
 }
 
 // ------------------------------------------------------------------------------------ fuentes
