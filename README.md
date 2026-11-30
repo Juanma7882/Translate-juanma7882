@@ -30,6 +30,7 @@ Selecciona una región de la pantalla y `translate` la lee (OCR), la traduce y m
 - **Texto en pantalla**: selector de región → captura → OCR → traducción → overlay sobre el original.
 - **Audio del sistema**: captura del audio de salida → reconocimiento de voz (Whisper) → traducción → subtítulos.
 - **Modo automático**: si la región no tiene texto, pasa solo a audio. También puedes forzar `text` o `audio` en Ajustes.
+- **Transcripción en vivo (módulo aparte)**: ventana propia que pasa la voz a texto en el idioma original, sin traducir, desde el audio del sistema, una aplicación o el **micrófono**. Historial con hora, párrafos, copiar y limpiar; se abre desde la bandeja, Inicio o `Ctrl+Shift+L`. El micrófono solo se abre al pulsar Iniciar y se indica mientras está en uso. Una sesión a la vez: iniciar una transcripción detiene la traducción (y al revés).
 - **Privacidad por diseño**: capturas, audio, texto y traducciones viven solo en RAM; nunca se escriben a disco ni a logs. A disco solo van los modelos y la configuración, y la transcripción únicamente si la activas tú.
 - **Guardar transcripción (opcional, apagado por defecto)**: en Ajustes > General o desde la bandeja. Con una carpeta elegida, cada línea final (original y traducciones, de audio y de texto en pantalla) se añade en el momento a un `.txt` y, si quieres, a un `.srt` por sesión. Mientras guarda, el overlay y la bandeja lo indican. No se exporta con las preferencias.
 - **Local por defecto**: sin red tras descargar los modelos. Los adaptadores de nube son opcionales y avisan al usuario.
@@ -55,7 +56,7 @@ La lista vigente está en [crates/tr-models/models.json](crates/tr-models/models
 | Traducción | Opus-MT (Marian) int8 con caché KV y *beam search* configurable |
 | Voz a texto | Whisper base int8 (tiny como alternativa ligera) |
 | Captura de pantalla | `xcap` |
-| Captura de audio | WASAPI / CoreAudio / PulseAudio-PipeWire |
+| Captura de audio | WASAPI / CoreAudio / PulseAudio-PipeWire (salida, por aplicación y micrófono) |
 
 Las decisiones y las alternativas descartadas están en los [ADR](docs/adr/).
 

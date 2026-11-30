@@ -46,7 +46,7 @@ describe('fuentes de audio', () => {
     const events = []
     const off = [api.onSubtitle((e) => events.push(e)), api.onAudioLevel((e) => events.push(e))]
     const bad = [
-      { kind: 'microphone' },
+      { kind: 'speakers' },
       { kind: 'app' },
       { kind: 'app', name: 'firefox.exe' },
       { kind: '' },
@@ -79,6 +79,28 @@ describe('fuentes de audio', () => {
     const off = api.onSubtitle((e) => subtitles.push(e))
     api.startAudioSubtitles('en', ['es'])
     assert.ok(await waitFor(() => subtitles.length > 0))
+    off()
+  })
+
+  test('el micrófono sin destinos emite subtítulos sin traducciones', async () => {
+    api.configure({ ...FAST, fakeLatencyMs: 0 })
+    const finals = []
+    const off = api.onSubtitle((e) => {
+      if (e.isFinal) finals.push(e)
+    })
+    api.startAudioSubtitles('es', [], { kind: 'microphone' })
+    assert.ok(await waitFor(() => finals.length > 0))
+    assert.ok(finals.every((e) => e.translations.length === 0))
+    off()
+  })
+
+  test('la escucha previa nunca abre el micrófono', async () => {
+    api.configure(FAST)
+    const levels = []
+    const off = api.onAudioLevel((e) => levels.push(e))
+    assert.throws(() => api.startAudioMonitor({ kind: 'microphone' }), /InvalidArg|microphone/)
+    await sleep(150)
+    assert.equal(levels.length, 0)
     off()
   })
 

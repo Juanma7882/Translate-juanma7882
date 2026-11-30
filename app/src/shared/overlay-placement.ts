@@ -49,6 +49,37 @@ export function placeOutside(
   return { x, y, overlaps: intersects({ x, y, ...size }, region) }
 }
 
+const overlapArea = (a: DipRect, b: DipRect): number =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
+
+const distanceTo = (area: DipRect, p: { x: number; y: number }): number =>
+  Math.hypot(Math.max(area.x - p.x, 0, p.x - (area.x + area.width)), Math.max(area.y - p.y, 0, p.y - (area.y + area.height)))
+
+/**
+ * Recuadro de los subtítulos en posición manual tal como se ve: dentro del área de trabajo de su
+ * monitor (el que contiene su esquina superior izquierda; si ninguno, el que más comparte con él o el
+ * más cercano). Así un recuadro guardado cerca del borde, o en un monitor que ya no existe, sigue
+ * entero a la vista. `null` si no hay monitores.
+ */
+export function fitManualRect<T extends { workArea: DipRect }>(rect: DipRect, displays: readonly T[]): { display: T; rect: DipRect } | null {
+  if (displays.length === 0) return null
+  const corner = { x: rect.x, y: rect.y }
+  const display =
+    displays.find((d) => distanceTo(d.workArea, corner) === 0 && corner.x < d.workArea.x + d.workArea.width && corner.y < d.workArea.y + d.workArea.height) ??
+    displays.reduce((best, d) => {
+      const [a, b] = [overlapArea(rect, d.workArea), overlapArea(rect, best.workArea)]
+      if (a !== b) return a > b ? d : best
+      return distanceTo(d.workArea, corner) < distanceTo(best.workArea, corner) ? d : best
+    })
+  const work = display.workArea
+  const width = Math.min(rect.width, work.width)
+  const height = Math.min(rect.height, work.height)
+  return {
+    display,
+    rect: { x: clamp(rect.x, work.x, work.x + work.width - width), y: clamp(rect.y, work.y, work.y + work.height - height), width, height },
+  }
+}
+
 /** Visible mínimo (en DIP) de un overlay arrastrado: siempre queda un trozo al alcance del ratón. */
 export const MIN_VISIBLE = 48
 

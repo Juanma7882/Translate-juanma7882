@@ -70,10 +70,30 @@ export interface TranscriptSettings {
   srt: boolean
 }
 
+/** Fuente del módulo Transcripción: las de la traducción más el micrófono predeterminado. */
+export type TranscriptionSource = AudioSourceChoice | { kind: 'microphone' }
+
+export const MIN_TRANSCRIPTION_FONT = 14
+export const MAX_TRANSCRIPTION_FONT = 32
+export const DEFAULT_TRANSCRIPTION_FONT = 18
+
+/** Preferencias del módulo Transcripción (independientes de las de la traducción). */
+export interface TranscriptionSettings {
+  /** Idioma que se reconoce. */
+  from: string
+  source: TranscriptionSource
+  /** Tamaño de letra del historial en píxeles, 14 a 32. */
+  fontSize: number
+  /** La ventana queda encima de las demás. */
+  alwaysOnTop: boolean
+}
+
 export interface Shortcuts {
   selectRegion: string
   togglePause: string
   toggleMode: string
+  /** Abre (o trae al frente) la ventana de Transcripción. */
+  toggleTranscription: string
 }
 
 /** Máximo de subtítulos a la vez (el original cuenta como uno) y, por tanto, de idiomas de destino. */
@@ -104,6 +124,7 @@ export interface Settings {
   shortcuts: Shortcuts
   performance: PerformanceSettings
   transcript: TranscriptSettings
+  transcription: TranscriptionSettings
 }
 
 export function defaultSettings(): Settings {
@@ -135,7 +156,13 @@ export function defaultSettings(): Settings {
     },
     performance: { intraThreads: 0, beamWidth: 0, cacheCapacity: 0, ocrMaxSide: 0, lowMemory: false },
     transcript: { enabled: false, dir: null, srt: true },
-    shortcuts: { selectRegion: 'CommandOrControl+Shift+T', togglePause: 'CommandOrControl+Shift+P', toggleMode: 'CommandOrControl+Shift+M' },
+    transcription: { from: 'en', source: { kind: 'system' }, fontSize: DEFAULT_TRANSCRIPTION_FONT, alwaysOnTop: false },
+    shortcuts: {
+      selectRegion: 'CommandOrControl+Shift+T',
+      togglePause: 'CommandOrControl+Shift+P',
+      toggleMode: 'CommandOrControl+Shift+M',
+      toggleTranscription: 'CommandOrControl+Shift+L',
+    },
   }
 }
 
@@ -226,15 +253,27 @@ export function isProgramName(value: unknown): value is string {
   return !FORBIDDEN_IN_PROGRAM.test(value)
 }
 
-function readAudioSource(reader: Reader, value: unknown): AudioSourceChoice {
+function readAudioSource(reader: Reader, value: unknown, label = 'audioSource'): AudioSourceChoice {
   if (value === undefined) return { kind: 'system' }
   if (isDict(value)) {
     const keys = Object.keys(value)
     if (value['kind'] === 'system' && keys.length === 1) return { kind: 'system' }
     if (value['kind'] === 'app' && keys.length === 2 && isProgramName(value['program'])) return { kind: 'app', program: value['program'] }
   }
-  reader.warnings.push('invalid audioSource')
+  reader.warnings.push(`invalid ${label}`)
   return { kind: 'system' }
+}
+
+/** Como `audioSource`, más el micrófono. Una fuente inválida vuelve a «todo el sistema». */
+function readTranscription(reader: Reader, source: Dict, fallbackFrom: string): TranscriptionSettings {
+  const raw = source['source']
+  const isMic = isDict(raw) && raw['kind'] === 'microphone' && Object.keys(raw).length === 1
+  return {
+    from: reader.pattern(source, 'from', 'transcription.from', fallbackFrom, LANG_PATTERN),
+    source: isMic ? { kind: 'microphone' } : readAudioSource(reader, raw, 'transcription.source'),
+    fontSize: reader.number(source, 'fontSize', 'transcription.fontSize', DEFAULT_TRANSCRIPTION_FONT, MIN_TRANSCRIPTION_FONT, MAX_TRANSCRIPTION_FONT, true),
+    alwaysOnTop: reader.boolean(source, 'alwaysOnTop', 'transcription.alwaysOnTop', false),
+  }
 }
 
 /** Cuántos subtítulos hay activos: el original (si se muestra) más un subtítulo por destino. */
@@ -314,6 +353,7 @@ export function parseSettings(raw: unknown): ParseResult {
   const shortcutSource = reader.section(raw, 'shortcuts', 'shortcuts')
   const performanceSource = reader.section(raw, 'performance', 'performance')
   const transcriptSource = reader.section(raw, 'transcript', 'transcript')
+  const transcriptionSource = reader.section(raw, 'transcription', 'transcription')
   const d = defaults.overlay
   const modelsDirValue = raw.modelsDir
   const modelsDirOk = modelsDirValue === null || (typeof modelsDirValue === 'string' && modelsDirValue.length > 0 && modelsDirValue.length <= 1024)
@@ -353,10 +393,18 @@ export function parseSettings(raw: unknown): ParseResult {
       lowMemory: reader.boolean(performanceSource, 'lowMemory', 'performance.lowMemory', false),
     },
     transcript: readTranscript(reader, transcriptSource),
+    transcription: readTranscription(reader, transcriptionSource, defaults.transcription.from),
     shortcuts: {
       selectRegion: reader.pattern(shortcutSource, 'selectRegion', 'shortcuts.selectRegion', defaults.shortcuts.selectRegion, ACCELERATOR_PATTERN),
       togglePause: reader.pattern(shortcutSource, 'togglePause', 'shortcuts.togglePause', defaults.shortcuts.togglePause, ACCELERATOR_PATTERN),
       toggleMode: reader.pattern(shortcutSource, 'toggleMode', 'shortcuts.toggleMode', defaults.shortcuts.toggleMode, ACCELERATOR_PATTERN),
+      toggleTranscription: reader.pattern(
+        shortcutSource,
+        'toggleTranscription',
+        'shortcuts.toggleTranscription',
+        defaults.shortcuts.toggleTranscription,
+        ACCELERATOR_PATTERN,
+      ),
     },
   }
   if (!hasEnoughContrast(settings.overlay.textColor, settings.overlay.backgroundColor)) {

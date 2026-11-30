@@ -427,7 +427,15 @@ impl Engine {
     ///
     /// Devuelve `Ok(false)`, sin abrir nada, si hay una sesión en marcha: la escucha cede ante ella.
     /// Si la fuente no se puede abrir devuelve el error, que **no** se emite como evento.
+    ///
+    /// El micrófono nunca se abre para la escucha previa: con él devuelve `InvalidArgument` sin abrir nada.
     pub fn start_audio_monitor(&mut self, source: AudioSource) -> Result<bool> {
+        if source == AudioSource::Microphone {
+            return Err(CoreError::InvalidArgument(
+                "the microphone is only opened when a session starts, never for the level preview"
+                    .into(),
+            ));
+        }
         if self.active.is_some() {
             return Ok(false);
         }

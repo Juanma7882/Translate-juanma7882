@@ -138,6 +138,7 @@ impl AudioCapture for WindowsAudio {
                 }
                 self.start_process(*id, on_chunk)
             }
+            AudioSource::Microphone => Err(tr_core::ports::microphone_not_supported()),
         }
     }
 

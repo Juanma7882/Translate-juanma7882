@@ -20,9 +20,14 @@ function fake(options: { taken?: string[]; invalid?: string[] } = {}) {
   return { api, active }
 }
 
-const handlers = (calls: string[]) => ({ selectRegion: () => calls.push('select'), togglePause: () => calls.push('pause'), toggleMode: () => calls.push('mode') })
+const handlers = (calls: string[]) => ({
+  selectRegion: () => calls.push('select'),
+  togglePause: () => calls.push('pause'),
+  toggleMode: () => calls.push('mode'),
+  toggleTranscription: () => calls.push('transcription'),
+})
 
-test('registra ambos atajos y los invoca', () => {
+test('registra todos los atajos y los invoca', () => {
   const { api, active } = fake()
   const notices: Notice[] = []
   const calls: string[] = []
@@ -32,7 +37,8 @@ test('registra ambos atajos y los invoca', () => {
   active.get(shortcuts.selectRegion)!()
   active.get(shortcuts.togglePause)!()
   active.get(shortcuts.toggleMode)!()
-  assert.deepEqual(calls, ['select', 'pause', 'mode'])
+  active.get(shortcuts.toggleTranscription)!()
+  assert.deepEqual(calls, ['select', 'pause', 'mode', 'transcription'])
   assert.equal(notices.length, 0)
 })
 
@@ -60,7 +66,7 @@ test('una combinación que el sistema rechaza con una excepción también se inf
 test('el mismo atajo para dos acciones se informa en lugar de pisarse', () => {
   const { api } = fake()
   const notices: Notice[] = []
-  const failed = new ShortcutManager(api, (n) => notices.push(n)).apply({ selectRegion: 'Alt+X', togglePause: 'alt+x', toggleMode: 'Alt+Y' }, handlers([]))
+  const failed = new ShortcutManager(api, (n) => notices.push(n)).apply({ selectRegion: 'Alt+X', togglePause: 'alt+x', toggleMode: 'Alt+Y', toggleTranscription: 'Alt+Z' }, handlers([]))
   assert.deepEqual(failed, ['togglePause'])
   assert.match(notices[0]!.message, /repite/)
 })
@@ -68,9 +74,18 @@ test('el mismo atajo para dos acciones se informa en lugar de pisarse', () => {
 test('volver a aplicar libera los atajos anteriores', () => {
   const { api, active } = fake()
   const manager = new ShortcutManager(api, () => {})
-  manager.apply({ selectRegion: 'Alt+A', togglePause: 'Alt+B', toggleMode: 'Alt+E' }, handlers([]))
-  manager.apply({ selectRegion: 'Alt+C', togglePause: 'Alt+D', toggleMode: 'Alt+F' }, handlers([]))
-  assert.deepEqual([...active.keys()].sort(), ['Alt+C', 'Alt+D', 'Alt+F'])
+  manager.apply({ selectRegion: 'Alt+A', togglePause: 'Alt+B', toggleMode: 'Alt+E', toggleTranscription: 'Alt+G' }, handlers([]))
+  manager.apply({ selectRegion: 'Alt+C', togglePause: 'Alt+D', toggleMode: 'Alt+F', toggleTranscription: 'Alt+H' }, handlers([]))
+  assert.deepEqual([...active.keys()].sort(), ['Alt+C', 'Alt+D', 'Alt+F', 'Alt+H'])
   manager.dispose()
   assert.equal(active.size, 0)
+})
+
+test('el atajo de transcripción en conflicto avisa como los demás', () => {
+  const { shortcuts } = defaultSettings()
+  const { api } = fake({ taken: [shortcuts.toggleTranscription] })
+  const notices: Notice[] = []
+  const failed = new ShortcutManager(api, (n) => notices.push(n)).apply(shortcuts, handlers([]))
+  assert.deepEqual(failed, ['toggleTranscription'])
+  assert.match(notices[0]!.message, /abrir transcripción/)
 })

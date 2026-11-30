@@ -15,6 +15,7 @@ import { runFlowSmoke } from './smoke-flow.ts'
 import { runE2eSmoke } from './smoke-e2e.ts'
 import { runSelectorSmoke } from './smoke-selector.ts'
 import { runShellSmoke } from './smoke-shell.ts'
+import { runTranscriptSmoke } from './smoke-transcript.ts'
 import { runSettingsSmoke } from './smoke-settings.ts'
 import { runWindowsSmoke } from './smoke-windows.ts'
 import { WindowManager } from './windows.ts'
@@ -73,6 +74,8 @@ void app.whenReady().then(async () => {
       return smoke('e2e', () => runE2eSmoke(host, windows, electronDisplays()), 240_000)
     case 'shell':
       return smoke('shell', () => runShellSmoke(host, windows, electronDisplays()))
+    case 'transcript':
+      return smoke('transcript', () => runTranscriptSmoke(host, windows, electronDisplays()), 120_000)
     default: {
       const shell = createAppShell(host, windows)
       app.on('before-quit', () => shell.dispose())

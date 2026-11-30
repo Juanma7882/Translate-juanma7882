@@ -1,5 +1,6 @@
-//! Audio del sistema en Windows y macOS con `cpal`.
+//! Audio del sistema y del micrófono en Windows y macOS con `cpal`.
 //!
+//! - Micrófono: el dispositivo de **entrada** por defecto, con el mismo paso a mono 16 kHz.
 //! - Windows: abrir el dispositivo de **salida** por defecto como entrada activa el modo loopback
 //!   de WASAPI, que entrega lo mismo que suena por los altavoces.
 //! - macOS: `cpal` crea un "tap" del dispositivo de salida (requiere macOS 14.6 o posterior y el
@@ -15,9 +16,10 @@ use std::time::Duration;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use tr_core::ports::ChunkCallback;
-use tr_core::{AudioCapture, CoreError, Result};
+use tr_core::{AudioCapture, AudioSource, CoreError, Result};
 
 use super::chunker::Chunker;
+use super::mic_error::{microphone_open_error, no_microphone};
 use super::resample::{Resampler, to_mono};
 
 /// Espera máxima a que el hilo de captura abra el dispositivo.
@@ -42,7 +44,32 @@ impl Pipe {
     }
 }
 
-fn input_stream<T>(device: &cpal::Device, config: StreamConfig, mut pipe: Pipe) -> Result<Stream>
+/// Qué dispositivo abre la captura.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Endpoint {
+    /// La salida por defecto en modo loopback (lo que suena por los altavoces).
+    Output,
+    /// La entrada por defecto (el micrófono).
+    Input,
+}
+
+impl Endpoint {
+    fn open_error(self, detail: String) -> CoreError {
+        match self {
+            Endpoint::Output => capture_error(format!(
+                "could not open the output device for capture: {detail}"
+            )),
+            Endpoint::Input => microphone_open_error(&detail),
+        }
+    }
+}
+
+fn input_stream<T>(
+    device: &cpal::Device,
+    config: StreamConfig,
+    mut pipe: Pipe,
+    endpoint: Endpoint,
+) -> Result<Stream>
 where
     T: SizedSample,
     f32: cpal::FromSample<T>,
@@ -58,17 +85,29 @@ where
             |_error: cpal::Error| {},
             None,
         )
-        .map_err(|e| capture_error(format!("could not open the output device for capture: {e}")))
+        .map_err(|e| endpoint.open_error(e.to_string()))
 }
 
-fn build(on_chunk: ChunkCallback) -> Result<Stream> {
+fn build(endpoint: Endpoint, on_chunk: ChunkCallback) -> Result<Stream> {
     let host = cpal::default_host();
-    let device = host
-        .default_output_device()
-        .ok_or_else(|| capture_error("there is no default audio output device"))?;
-    let supported = device
-        .default_output_config()
-        .map_err(|e| capture_error(format!("could not read the output device format: {e}")))?;
+    let (device, supported) = match endpoint {
+        Endpoint::Output => {
+            let device = host
+                .default_output_device()
+                .ok_or_else(|| capture_error("there is no default audio output device"))?;
+            let supported = device.default_output_config().map_err(|e| {
+                capture_error(format!("could not read the output device format: {e}"))
+            })?;
+            (device, supported)
+        }
+        Endpoint::Input => {
+            let device = host.default_input_device().ok_or_else(no_microphone)?;
+            let supported = device
+                .default_input_config()
+                .map_err(|e| microphone_open_error(&e.to_string()))?;
+            (device, supported)
+        }
+    };
     let format = supported.sample_format();
     let config: StreamConfig = supported.into();
     let pipe = Pipe {
@@ -77,10 +116,10 @@ fn build(on_chunk: ChunkCallback) -> Result<Stream> {
         chunker: Chunker::new(on_chunk),
     };
     match format {
-        SampleFormat::F32 => input_stream::<f32>(&device, config, pipe),
-        SampleFormat::I16 => input_stream::<i16>(&device, config, pipe),
-        SampleFormat::I32 => input_stream::<i32>(&device, config, pipe),
-        SampleFormat::U16 => input_stream::<u16>(&device, config, pipe),
+        SampleFormat::F32 => input_stream::<f32>(&device, config, pipe, endpoint),
+        SampleFormat::I16 => input_stream::<i16>(&device, config, pipe, endpoint),
+        SampleFormat::I32 => input_stream::<i32>(&device, config, pipe, endpoint),
+        SampleFormat::U16 => input_stream::<u16>(&device, config, pipe, endpoint),
         other => Err(capture_error(format!(
             "unsupported audio sample format {other:?}"
         ))),
@@ -93,27 +132,29 @@ struct Worker {
     handle: JoinHandle<()>,
 }
 
-/// Captura del audio que suena por el dispositivo de salida por defecto.
-#[derive(Default)]
-pub struct CpalLoopback {
+/// Flujo de `cpal` en un hilo propio, de la salida (loopback) o de la entrada (micrófono).
+struct CpalCapture {
+    endpoint: Endpoint,
     worker: Option<Worker>,
 }
 
-impl CpalLoopback {
-    pub fn new() -> Self {
-        Self::default()
+impl CpalCapture {
+    fn new(endpoint: Endpoint) -> Self {
+        Self {
+            endpoint,
+            worker: None,
+        }
     }
-}
 
-impl AudioCapture for CpalLoopback {
     fn start(&mut self, on_chunk: ChunkCallback) -> Result<()> {
         if self.worker.is_some() {
             return Err(capture_error("audio capture is already running"));
         }
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<()>>(1);
         let (stop_tx, stop_rx) = mpsc::sync_channel::<()>(0);
+        let endpoint = self.endpoint;
         let handle = thread::spawn(move || {
-            let stream = match build(on_chunk) {
+            let stream = match build(endpoint, on_chunk) {
                 Ok(stream) => stream,
                 Err(error) => {
                     let _ = ready_tx.send(Err(error));
@@ -144,7 +185,10 @@ impl AudioCapture for CpalLoopback {
             }
             Err(_) => {
                 drop(stop_tx);
-                Err(capture_error("timed out opening the audio output device"))
+                Err(capture_error(match endpoint {
+                    Endpoint::Output => "timed out opening the audio output device",
+                    Endpoint::Input => "timed out opening the microphone",
+                }))
             }
         }
     }
@@ -157,8 +201,67 @@ impl AudioCapture for CpalLoopback {
     }
 }
 
-impl Drop for CpalLoopback {
+impl Drop for CpalCapture {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+/// Captura del audio que suena por el dispositivo de salida por defecto.
+pub struct CpalLoopback(CpalCapture);
+
+impl Default for CpalLoopback {
+    fn default() -> Self {
+        Self(CpalCapture::new(Endpoint::Output))
+    }
+}
+
+impl CpalLoopback {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl AudioCapture for CpalLoopback {
+    fn start(&mut self, on_chunk: ChunkCallback) -> Result<()> {
+        self.0.start(on_chunk)
+    }
+
+    fn stop(&mut self) {
+        self.0.stop();
+    }
+}
+
+/// Captura del micrófono por defecto. Solo admite [`AudioSource::Microphone`] (o `start`).
+pub struct CpalMicrophone(CpalCapture);
+
+impl Default for CpalMicrophone {
+    fn default() -> Self {
+        Self(CpalCapture::new(Endpoint::Input))
+    }
+}
+
+impl CpalMicrophone {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl AudioCapture for CpalMicrophone {
+    fn start(&mut self, on_chunk: ChunkCallback) -> Result<()> {
+        self.0.start(on_chunk)
+    }
+
+    fn start_source(&mut self, source: &AudioSource, on_chunk: ChunkCallback) -> Result<()> {
+        match source {
+            AudioSource::Microphone => self.start(on_chunk),
+            _ => Err(capture_error(
+                "the microphone capture only opens the microphone",
+            )),
+        }
+    }
+
+    fn stop(&mut self) {
+        self.0.stop();
     }
 }

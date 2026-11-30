@@ -2,7 +2,7 @@
 
 import { join } from 'node:path'
 
-import { app, dialog, globalShortcut, Menu, nativeImage, Notification, Tray } from 'electron'
+import { app, dialog, globalShortcut, Menu, nativeImage, Notification, systemPreferences, Tray } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 
 import { AppShell } from './app-shell.ts'
@@ -83,5 +83,7 @@ export function createAppShell(host: EngineHost, windows: WindowManager): AppShe
     },
     quit: () => app.quit(),
     files: nativeFiles(windows),
+    // macOS pide permiso de micrófono por aplicación; en Windows lo decide la privacidad del sistema (el motor lo informa).
+    askMicrophone: process.platform === 'darwin' ? () => systemPreferences.askForMediaAccess('microphone') : undefined,
   })
 }

@@ -21,9 +21,9 @@ export interface AudioLevelEvent {
   peak: number
 }
 
-/** Fuente de audio: `{ kind: 'system' }` o `{ kind: 'app', id, name }`. */
+/** Fuente de audio: `{ kind: 'system' }`, `{ kind: 'app', id, name }` o `{ kind: 'microphone' }`. */
 export interface AudioSourceInput {
-  /** `system` (todo el sistema) o `app` (una aplicación). */
+  /** `system` (todo el sistema), `app` (una aplicación) o `microphone` (el micrófono predeterminado). */
   kind: string
   /** Identificador de proceso de la aplicación (solo `app`). */
   id?: number
@@ -254,7 +254,8 @@ export declare function resume(): void
  * Escucha `source` (por defecto, todo el sistema) solo para medir su nivel: `onAudioLevel` recibe un
  * nivel por trozo de 100 ms, sin modelos, sin reconocer voz ni traducir y sin conservar el audio.
  * Reemplaza una escucha anterior. Devuelve `false`, sin abrir nada, si hay una sesión en marcha:
- * la escucha cede ante ella. Si la fuente no se puede abrir falla con el motivo.
+ * la escucha cede ante ella. Si la fuente no se puede abrir falla con el motivo. Con el micrófono
+ * falla sin abrirlo: solo se abre al iniciar una sesión.
  */
 export declare function startAudioMonitor(source?: AudioSourceInput | undefined | null): boolean
 

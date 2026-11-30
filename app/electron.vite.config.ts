@@ -37,7 +37,7 @@ function contentSecurityPolicy(): Plugin {
   }
 }
 
-// Procesos: main (con el proceso utilitario del motor), un preload mínimo por ventana y tres renderers.
+// Procesos: main (con el proceso utilitario del motor), un preload mínimo por ventana y cuatro renderers.
 export default defineConfig({
   main: {
     build: {
@@ -60,6 +60,7 @@ export default defineConfig({
           selector: resolve('src/preload/selector.ts'),
           overlay: resolve('src/preload/overlay.ts'),
           settings: resolve('src/preload/settings.ts'),
+          transcript: resolve('src/preload/transcript.ts'),
         },
       },
     },
@@ -73,6 +74,7 @@ export default defineConfig({
           selector: resolve('src/renderer/selector/index.html'),
           overlay: resolve('src/renderer/overlay/index.html'),
           settings: resolve('src/renderer/settings/index.html'),
+          transcript: resolve('src/renderer/transcript/index.html'),
         },
       },
     },

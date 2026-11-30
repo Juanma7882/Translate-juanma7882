@@ -1,4 +1,4 @@
-// Gestor de ventanas de producto: selector de región, overlay y ajustes.
+// Gestor de ventanas de producto: selector de región, overlay, ajustes y transcripción.
 //
 // Todas se crean con el mismo endurecimiento: contexto aislado, sandbox, sin integración de Node,
 // sin navegación ni ventanas nuevas, y un preload mínimo propio. Solo existe una instancia de cada
@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { BrowserWindow } from 'electron'
 import type { BrowserWindowConstructorOptions, Display } from 'electron'
 
-export type WindowKind = 'selector' | 'overlay' | 'settings'
+export type WindowKind = 'selector' | 'overlay' | 'settings' | 'transcript'
 
 export interface OpenOptions {
   /** `false` crea la ventana sin mostrarla (pruebas). Por defecto se muestra al cargar. */
@@ -55,6 +55,15 @@ export class WindowManager {
 
   openSettings(options: OpenOptions = {}): Promise<BrowserWindow> {
     return this.open('settings', { width: 860, height: 780, minWidth: 600, minHeight: 520, title: 'Ajustes · Traductor' }, options)
+  }
+
+  /** Ventana de Transcripción: normal, redimensionable y, si se pide, siempre encima. */
+  openTranscript(alwaysOnTop: boolean, options: OpenOptions = {}): Promise<BrowserWindow> {
+    return this.open(
+      'transcript',
+      { width: 520, height: 640, minWidth: 380, minHeight: 420, title: 'Transcripción · Traductor', alwaysOnTop },
+      options,
+    )
   }
 
   close(kind: WindowKind): void {

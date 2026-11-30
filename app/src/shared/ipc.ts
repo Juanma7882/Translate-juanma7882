@@ -7,7 +7,9 @@
 import type { ModelCatalog, ModelInventory, ModelScope, ModelStatusInfo } from 'tr-bindings'
 
 import type { ActiveMode } from './mode.ts'
-import type { Settings, SettingsPatch, UpdateResult } from './settings.ts'
+import type { Settings, SettingsPatch, TranscriptionSettings, UpdateResult } from './settings.ts'
+import type { HistoryInput } from './transcript-history.ts'
+import type { TranscriptionState } from './transcript-view-model.ts'
 
 /** Rectángulo en píxeles de interfaz (DIP), relativo a la esquina de la ventana. */
 export interface DipRect {
@@ -67,6 +69,28 @@ export const Channel = {
   audioVoiceThreshold: 'audio:voice-threshold',
   audioWatch: 'audio:watch',
   audioMonitorState: 'audio:monitor-state',
+  /** Abre una pestaña de Ajustes (p. ej. Idiomas desde la ventana de Transcripción). */
+  settingsShowTab: 'settings:show-tab',
+  // Ventana de Transcripción.
+  /** Desde Inicio: abre la ventana (no inicia nada). */
+  transcriptionOpen: 'transcription:open',
+  transcriptionInit: 'transcription:init',
+  transcriptionState: 'transcription:state',
+  transcriptionLine: 'transcription:line',
+  transcriptionLevel: 'transcription:level',
+  transcriptionNotice: 'transcription:notice',
+  transcriptionSettings: 'transcription:settings',
+  transcriptionSaving: 'transcription:saving',
+  transcriptionStart: 'transcription:start',
+  transcriptionPause: 'transcription:pause',
+  transcriptionResume: 'transcription:resume',
+  transcriptionStop: 'transcription:stop',
+  transcriptionUpdate: 'transcription:update',
+  transcriptionSources: 'transcription:sources',
+  transcriptionCopy: 'transcription:copy',
+  transcriptionOpenLanguages: 'transcription:open-languages',
+  transcriptionCloseRequest: 'transcription:close-request',
+  transcriptionClose: 'transcription:close',
 } as const
 
 // --------------------------------------------------------------------------------- selector
@@ -259,6 +283,56 @@ export interface SettingsApi {
   watchAudioLevel(on: boolean): Promise<MonitorState>
   /** Cambios de estado de la escucha previa. */
   onMonitorState(listener: (state: MonitorState) => void): void
+  /** Main pide mostrar una pestaña (p. ej. `languages`). */
+  onShowTab(listener: (tab: string) => void): void
+  /** Abre la ventana de Transcripción en reposo. */
+  openTranscription(): Promise<void>
+}
+
+// ---------------------------------------------------------------------------- transcripción
+
+/** Idioma que el reconocimiento de voz sabe transcribir. */
+export interface TranscriptionLanguage {
+  code: string
+  name: string
+}
+
+/** Lo que la ventana necesita al abrirse. */
+export interface TranscriptionInit {
+  settings: TranscriptionSettings
+  languages: TranscriptionLanguage[]
+  state: TranscriptionState
+  /** «Guardar transcripción» está escribiendo los archivos de la sesión. */
+  saving: boolean
+  /** «Guardar transcripción» está activado (aunque aún no haya sesión): cerrar no pierde nada. */
+  savingEnabled: boolean
+}
+
+/** Cambios de preferencias que la ventana puede pedir. */
+export type TranscriptionPatch = Partial<TranscriptionSettings>
+
+export interface TranscriptionApi {
+  init(): Promise<TranscriptionInit>
+  onState(listener: (state: TranscriptionState) => void): void
+  /** Subtítulo fechado desde el inicio de la sesión. */
+  onLine(listener: (line: HistoryInput) => void): void
+  onLevel(listener: (level: AudioLevel) => void): void
+  onNotice(listener: (notice: Notice) => void): void
+  onSettings(listener: (settings: TranscriptionSettings) => void): void
+  onSaving(listener: (saving: boolean, enabled: boolean) => void): void
+  start(): Promise<void>
+  pause(): Promise<void>
+  resume(): Promise<void>
+  stop(): Promise<void>
+  update(patch: TranscriptionPatch): Promise<{ ok: boolean }>
+  listSources(): Promise<AudioSourcesInfo>
+  /** Copia el texto al portapapeles del sistema (solo tras un clic del usuario). */
+  copy(text: string): Promise<void>
+  openLanguages(): Promise<void>
+  /** Main pide confirmar el cierre (la ventana decide si hay algo que perder). */
+  onCloseRequest(listener: () => void): void
+  /** Cierra de verdad la ventana: detiene la sesión y descarta el historial. */
+  close(): Promise<void>
 }
 
 declare global {
@@ -266,5 +340,6 @@ declare global {
     trSelector?: SelectorApi
     trOverlay?: OverlayApi
     trSettings?: SettingsApi
+    trTranscription?: TranscriptionApi
   }
 }

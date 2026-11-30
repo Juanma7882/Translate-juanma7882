@@ -1,4 +1,4 @@
-// Ensamblaje de la aplicación de producto: bandeja, atajos, overlay, ajustes y flujo de primer uso.
+// Ensamblaje de la aplicación de producto: bandeja, atajos, overlay, ajustes, transcripción y flujo de primer uso.
 //
 // Todo lo que toca al sistema (bandeja, atajos globales, notificaciones, salir) entra por
 // `ShellDeps`, de modo que las pruebas de humo pueden sustituirlo y ejercitar el resto de verdad.
@@ -15,6 +15,7 @@ import { OverlayPicker } from './overlay-picker.ts'
 import { RegionPicker } from './region-picker.ts'
 import type { DisplaySource } from './region-picker.ts'
 import { registerOverlayIpc } from './overlay-ipc.ts'
+import { SessionArbiter } from './session-arbiter.ts'
 import { registerSettingsIpc } from './settings-ipc.ts'
 import type { FilePrompts } from './settings-ipc.ts'
 import type { SettingsStore } from './settings-store.ts'
@@ -23,6 +24,8 @@ import type { GlobalShortcutLike } from './shortcuts.ts'
 import { noticeForTranscriptFailure } from './notices.ts'
 import { bindTranscript } from './transcript-session.ts'
 import { TranscriptWriter } from './transcript-writer.ts'
+import { TranscriptionController } from './transcription-controller.ts'
+import { TranscriptionWindow } from './transcription-window.ts'
 import { trayTemplate, trayTooltip } from './tray-menu.ts'
 import type { TrayActions } from './tray-menu.ts'
 import type { WindowManager } from './windows.ts'
@@ -49,6 +52,8 @@ export interface ShellDeps {
   engineOverrides?: () => EngineOptions
   /** `false` evita abrir la ventana principal al arrancar (pruebas de humo). */
   openOnStart?: boolean
+  /** Pide permiso de micrófono al sistema (macOS). Sin él se asume concedido. */
+  askMicrophone?: () => Promise<boolean>
   /** Cuánto se espera para repetir el mismo aviso. */
   noticeCooldownMs?: number
 }
@@ -59,7 +64,12 @@ export class AppShell {
   readonly models: ModelsService
   /** Guardado opcional de la transcripción (ADR 0011). */
   readonly transcript: TranscriptWriter
+  /** Módulo Transcripción: voz a texto sin traducir, en su propia ventana. */
+  readonly transcription: TranscriptionController
+  readonly transcriptionWindow: TranscriptionWindow
   private readonly unbindTranscript: () => void
+  private readonly unbindTranscription: () => void
+  private disposeTranscriptionIpc: (() => void) | null = null
   /** Región pendiente de iniciar cuando termine la descarga de modelos (flujo de primer uso). */
   private awaitingModels = false
   private overlayOpen = false
@@ -73,7 +83,10 @@ export class AppShell {
     this.deps = deps
     const { host, windows, settings, displays } = deps
 
-    this.models = new ModelsService(host, settings, () => this.controller.state.running, deps.engineOverrides)
+    // Una sesión a la vez: la traducción y la transcripción comparten el motor.
+    const arbiter = new SessionArbiter()
+    // Reconfigurar el motor detiene lo que tenga en marcha: con cualquiera de las dos sesiones abierta no se hace.
+    this.models = new ModelsService(host, settings, () => this.controller.state.running || this.transcription.inSession, deps.engineOverrides)
     this.controller = new AppController({
       host,
       windows,
@@ -81,6 +94,15 @@ export class AppShell {
       picker: new RegionPicker(windows, displays, () => settings.get().lastRegion),
       overlayPicker: (region, current) => new OverlayPicker(windows, displays, region, current),
       configure: () => this.models.configure(),
+      arbiter,
+    })
+    this.transcription = new TranscriptionController({
+      host,
+      settings,
+      arbiter,
+      configure: () => this.models.configure(),
+      modelReady: async (from) => (await this.models.status(from, [], 'audio')).every((s) => s.state === 'ready'),
+      askMicrophone: deps.askMicrophone,
     })
     this.overlay = new OverlayController(windows, settings, displays)
     this.shortcutManager = new ShortcutManager(deps.shortcuts, (notice) => this.announce(notice))
@@ -98,6 +120,17 @@ export class AppShell {
     this.controller.on('notice', (notice) => this.onNotice(notice))
     this.transcript = new TranscriptWriter({ settings })
     this.unbindTranscript = bindTranscript(this.controller, this.transcript)
+    // Las sesiones del módulo Transcripción también se guardan (nunca a la vez que una traducción).
+    this.unbindTranscription = bindTranscript(this.transcription.asTranscriptSource(), this.transcript)
+    this.transcription.on('state', () => this.refreshTray())
+    this.transcriptionWindow = new TranscriptionWindow({
+      windows,
+      settings,
+      models: this.models,
+      controller: this.transcription,
+      writer: this.transcript,
+      listSources: () => host.send({ type: 'listAudioSources' }),
+    })
     this.transcript.on('saving', (saving) => {
       this.overlay.setSaving(saving)
       this.refreshTray()
@@ -111,6 +144,8 @@ export class AppShell {
     // Al terminar una descarga que se pidió por faltar modelos, se retoma lo que se quería hacer.
     this.models.onDownloaded(() => {
       if (this.awaitingModels) void this.retryWhenReady()
+      // La ventana de Transcripción deja de avisar si ya está el modelo de voz.
+      void this.transcription.refreshModel()
     })
   }
 
@@ -156,6 +191,7 @@ export class AppShell {
       files: this.deps.files,
     })
     this.disposeOverlayIpc = registerOverlayIpc({ windows: this.deps.windows, overlay: this.overlay, isRunning: () => this.controller.state.running })
+    this.disposeTranscriptionIpc = this.transcriptionWindow.register()
     this.deps.host.start()
     this.applyShortcuts()
     this.refreshTray()
@@ -164,7 +200,11 @@ export class AppShell {
   }
 
   dispose(): void {
+    this.transcriptionWindow.quitting()
+    void this.transcription.stop()
     this.unbindTranscript()
+    this.unbindTranscription()
+    this.disposeTranscriptionIpc?.()
     void this.transcript.dispose()
     this.shortcutManager.dispose()
     this.disposeIpc?.()
@@ -184,6 +224,7 @@ export class AppShell {
       if (!saved.ok) this.announce({ level: 'warning', message: 'Elige primero en Ajustes > General la carpeta donde guardar la transcripción' })
     },
     stop: () => void this.controller.stop(),
+    openTranscription: () => void this.transcriptionWindow.open(),
     openSettings: () => void this.deps.windows.openSettings(),
     quit: () => this.deps.quit(),
   }
@@ -224,6 +265,7 @@ export class AppShell {
       selectRegion: () => this.actions.chooseRegion(),
       togglePause: () => this.actions.togglePause(),
       toggleMode: () => this.controller.cycleMode(),
+      toggleTranscription: () => this.actions.openTranscription(),
     })
   }
 
@@ -231,6 +273,11 @@ export class AppShell {
     const state = this.controller.state
     const settings = this.deps.settings.get()
     const transcript = { enabled: settings.transcript.enabled, hasDir: settings.transcript.dir !== null, saving: this.transcript.saving }
-    this.deps.tray.update(trayTemplate(state, settings.lastRegion !== null, this.actions, settings.mode, transcript), trayTooltip(state, transcript.saving))
+    const live = this.transcription.state
+    const transcription = { active: live.phase === 'running', microphone: live.microphone }
+    this.deps.tray.update(
+      trayTemplate(state, settings.lastRegion !== null, this.actions, settings.mode, transcript, transcription),
+      trayTooltip(state, transcript.saving, transcription),
+    )
   }
 }

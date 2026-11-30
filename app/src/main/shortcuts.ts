@@ -15,6 +15,7 @@ const LABELS: Record<keyof Shortcuts, string> = {
   selectRegion: 'elegir región',
   togglePause: 'pausar o reanudar',
   toggleMode: 'cambiar de modo',
+  toggleTranscription: 'abrir transcripción',
 }
 
 export class ShortcutManager {

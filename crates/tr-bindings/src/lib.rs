@@ -315,10 +315,10 @@ pub fn start_region_translation(rect: Rect, from: String, to: Vec<String>) -> na
         .map_err(|e| to_napi(&e))
 }
 
-/// Fuente de audio: `{ kind: 'system' }` o `{ kind: 'app', id, name }`.
+/// Fuente de audio: `{ kind: 'system' }`, `{ kind: 'app', id, name }` o `{ kind: 'microphone' }`.
 #[napi(object)]
 pub struct AudioSourceInput {
-    /// `system` (todo el sistema) o `app` (una aplicación).
+    /// `system` (todo el sistema), `app` (una aplicación) o `microphone` (el micrófono predeterminado).
     pub kind: String,
     /// Identificador de proceso de la aplicación (solo `app`).
     pub id: Option<u32>,
@@ -354,8 +354,9 @@ fn audio_source(input: Option<AudioSourceInput>) -> napi::Result<AudioSource> {
             }),
             None => Err(invalid_arg("an application source needs an id")),
         },
+        "microphone" => Ok(AudioSource::Microphone),
         other => Err(invalid_arg(format!(
-            "unknown audio source kind `{other}` (use `system` or `app`)"
+            "unknown audio source kind `{other}` (use `system`, `app` or `microphone`)"
         ))),
     }
 }
@@ -377,7 +378,8 @@ pub fn start_audio_subtitles(
 /// Escucha `source` (por defecto, todo el sistema) solo para medir su nivel: `onAudioLevel` recibe un
 /// nivel por trozo de 100 ms, sin modelos, sin reconocer voz ni traducir y sin conservar el audio.
 /// Reemplaza una escucha anterior. Devuelve `false`, sin abrir nada, si hay una sesión en marcha:
-/// la escucha cede ante ella. Si la fuente no se puede abrir falla con el motivo.
+/// la escucha cede ante ella. Si la fuente no se puede abrir falla con el motivo. Con el micrófono
+/// falla sin abrirlo: solo se abre al iniciar una sesión.
 #[napi]
 pub fn start_audio_monitor(source: Option<AudioSourceInput>) -> napi::Result<bool> {
     let source = audio_source(source)?;

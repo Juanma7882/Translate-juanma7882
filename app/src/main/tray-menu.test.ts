@@ -12,6 +12,7 @@ function actions(calls: string[]): TrayActions {
     togglePause: record('pause'),
     setMode: record('mode'),
     setTranscript: record('transcript'),
+    openTranscription: record('transcription'),
     stop: record('stop'),
     openSettings: record('settings'),
     quit: record('quit'),
@@ -112,4 +113,21 @@ test('al iniciar no se ofrece traducir otra vez y el tooltip lo dice; en espera 
   const waiting = { running: true, paused: false, mode: 'audio' as const, phase: 'waiting' as const, waitingFor: 'firefox.exe' }
   assert.match(trayTooltip(waiting), /espera/)
   assert.equal(item(trayTemplate(waiting, true, actions([])), 'Detener').enabled, true)
+})
+
+test('«Transcripción…» abre la ventana e indica si transcribe o usa el micrófono', () => {
+  const idle = { running: false, paused: false, mode: null, phase: 'idle' as const }
+  const calls: string[] = []
+  const closed = trayTemplate(idle, true, actions(calls))
+  ;(item(closed, 'Transcripción…').click as () => void)()
+  assert.deepEqual(calls, ['transcription'])
+  assert.ok(item(trayTemplate(idle, true, actions([]), 'auto', undefined, { active: true, microphone: false }), 'Transcripción (transcribiendo)'))
+  assert.ok(item(trayTemplate(idle, true, actions([]), 'auto', undefined, { active: true, microphone: true }), 'Transcripción (micrófono en uso)'))
+})
+
+test('el tooltip dice que se transcribe y si el micrófono está en uso', () => {
+  const idle = { running: false, paused: false, mode: null, phase: 'idle' as const }
+  assert.equal(trayTooltip(idle, false, { active: true, microphone: true }), 'Traductor · transcribiendo (micrófono en uso)')
+  assert.equal(trayTooltip(idle, true, { active: true, microphone: false }), 'Traductor · transcribiendo · guardando transcripción')
+  assert.equal(trayTooltip(idle), 'Traductor · en reposo')
 })

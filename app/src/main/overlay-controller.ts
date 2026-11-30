@@ -12,7 +12,7 @@ import { toDesktopDip } from '../shared/geometry.ts'
 import type { DipRect, OverlayMode, OverlayStyle, OverlayText } from '../shared/ipc.ts'
 import { Channel } from '../shared/ipc.ts'
 import { effectiveHideAfterMs, linesPerTrack, overlayHeight, trackPlan } from '../shared/overlay-layout.ts'
-import { clampToAreas, placeOutside } from '../shared/overlay-placement.ts'
+import { clampToAreas, fitManualRect, placeOutside } from '../shared/overlay-placement.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { DisplaySource } from './region-picker.ts'
 import type { SettingsStore } from './settings-store.ts'
@@ -221,19 +221,21 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     if (!display) return
 
     const work = display.workArea
-    const width = Math.min(overlay.width, work.width)
+    let width = Math.min(overlay.width, work.width)
     this.workHeight = work.height
     const lines = this.effectiveLines(work.height)
     const { targets } = this.settings.get()
-    const height = Math.min(overlayHeight(overlay.fontSize, lines, trackPlan(targets, overlay.showOriginal)), work.height)
+    let height = Math.min(overlayHeight(overlay.fontSize, lines, trackPlan(targets, overlay.showOriginal)), work.height)
     if (lines !== this.sentLines) this.applyStyle()
     let x: number
     let y: number
     let overlaps = false
 
     if (overlay.placement === 'manual') {
-      ;({ x, y } = overlay)
-      if (desktop) overlaps = intersects({ x, y, width, height }, desktop.rect)
+      // Dentro de la pantalla aunque se guardara cerca del borde (o en un monitor que ya no está).
+      const fitted = fitManualRect({ x: overlay.x, y: overlay.y, width, height }, all)?.rect ?? { x: overlay.x, y: overlay.y, width, height }
+      ;({ x, y, width, height } = fitted)
+      if (desktop) overlaps = intersects(fitted, desktop.rect)
     } else if (desktop) {
       ;({ x, y, overlaps } = placeOutside(desktop.rect, work, { width, height }))
     } else {

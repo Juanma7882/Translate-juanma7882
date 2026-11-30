@@ -6,7 +6,8 @@ import { test } from 'node:test'
 
 import type { Command } from '../shared/protocol.ts'
 import { defaultSettings } from '../shared/settings.ts'
-import { AppController } from './app-controller.ts'
+import { AppController, TRANSCRIPTION_STOPPED_NOTICE } from './app-controller.ts'
+import { SessionArbiter } from './session-arbiter.ts'
 import type { EngineHost } from './engine-host.ts'
 import type { RegionPicker } from './region-picker.ts'
 import type { SettingsStore } from './settings-store.ts'
@@ -67,7 +68,7 @@ function manualTimers() {
   }
 }
 
-function setup() {
+function setup(arbiter?: SessionArbiter) {
   const host = new FakeHost()
   const settings = fakeSettings()
   const timers = manualTimers()
@@ -79,6 +80,7 @@ function setup() {
     overlayPicker: () => ({ pick: () => Promise.resolve(null), preview: () => Promise.resolve(false) }),
     configure: () => Promise.resolve(),
     timers,
+    arbiter,
   })
   const notices: { level: string; message: string; code?: string }[] = []
   controller.on('notice', (n) => notices.push(n))
@@ -289,4 +291,56 @@ test('faltan modelos al iniciar: error con el código que lleva a descargar', as
   await controller.startSession()
   assert.equal(controller.state.phase, 'error')
   assert.equal(notices.at(-1)!.code, 'models-missing')
+})
+
+// ------------------------------------------------------------------ una sesión a la vez
+
+test('con la transcripción dueña del motor, sus subtítulos no llegan al overlay', async () => {
+  const arbiter = new SessionArbiter()
+  const { host, controller } = setup(arbiter)
+  await arbiter.claim('transcription')
+  const texts: unknown[] = []
+  controller.on('text', (t) => texts.push(t))
+  host.emit('event', { name: 'subtitle', payload: { original: 'hola', translations: [], isFinal: true, timestampMs: 0 } })
+  assert.deepEqual(texts, [])
+  arbiter.release('transcription')
+  host.emit('event', { name: 'subtitle', payload: { original: 'hola', translations: [], isFinal: true, timestampMs: 0 } })
+  assert.equal(texts.length, 1, 'con el motor libre vuelve a atenderlos')
+})
+
+test('traducir durante una transcripción la detiene, avisa y se queda con el motor', async () => {
+  const arbiter = new SessionArbiter()
+  let transcriptionStopped = 0
+  arbiter.register('transcription', async () => void transcriptionStopped++)
+  await arbiter.claim('transcription')
+  const { host, controller, notices, settings } = setup(arbiter)
+  settings.update({ mode: 'audio' })
+  assert.equal(await controller.start(null), true)
+  assert.equal(transcriptionStopped, 1)
+  assert.deepEqual(notices, [TRANSCRIPTION_STOPPED_NOTICE])
+  assert.equal(arbiter.owner, 'translation')
+  assert.equal(count(host, 'startAudio'), 1)
+})
+
+test('detener libera el motor; un arranque fallido también', async () => {
+  const arbiter = new SessionArbiter()
+  const { host, controller, settings } = setup(arbiter)
+  settings.update({ mode: 'audio' })
+  await controller.start(null)
+  assert.equal(arbiter.owner, 'translation')
+  await controller.stop()
+  assert.equal(arbiter.owner, null)
+  host.failWith = 'boom'
+  assert.equal(await controller.start(null), false)
+  assert.equal(arbiter.owner, null)
+})
+
+test('si la transcripción reclama el motor, la traducción se detiene', async () => {
+  const arbiter = new SessionArbiter()
+  const { host, controller, settings } = setup(arbiter)
+  settings.update({ mode: 'audio' })
+  await controller.start(null)
+  assert.equal(await arbiter.claim('transcription'), 'translation')
+  assert.equal(controller.state.running, false)
+  assert.equal(count(host, 'stop'), 1)
 })

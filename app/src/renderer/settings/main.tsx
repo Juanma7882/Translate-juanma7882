@@ -64,6 +64,10 @@ function App({ api }: { api: SettingsApi }) {
     api.onNotice(setNotice)
     api.onMoveState(setMoving)
     api.onAudioLevel((level) => levels.push(level))
+    // Otra ventana (Transcripción) pide mostrar una pestaña, p. ej. Idiomas para descargar un modelo.
+    api.onShowTab((id) => {
+      if (TABS.some((t) => t.id === id)) setTab(id)
+    })
     void (async () => {
       const [current, cat] = await Promise.all([api.getSettings(), api.modelCatalog().catch(() => null)])
       setSettings(current)
@@ -431,6 +435,16 @@ function App({ api }: { api: SettingsApi }) {
               Cambiar de modo
               <input {...fieldProps('shortcut-mode', fieldIssues)} type="text" value={settings.shortcuts.toggleMode} onChange={(e) => void save({ shortcuts: { toggleMode: e.currentTarget.value } })} />
               <FieldError id="shortcut-mode" issues={fieldIssues} />
+            </label>
+            <label for="shortcut-transcription">
+              Abrir transcripción
+              <input
+                {...fieldProps('shortcut-transcription', fieldIssues)}
+                type="text"
+                value={settings.shortcuts.toggleTranscription}
+                onChange={(e) => void save({ shortcuts: { toggleTranscription: e.currentTarget.value } })}
+              />
+              <FieldError id="shortcut-transcription" issues={fieldIssues} />
             </label>
             <p class="hint">Formato: teclas separadas por «+», por ejemplo CommandOrControl+Shift+T.</p>
           </fieldset>

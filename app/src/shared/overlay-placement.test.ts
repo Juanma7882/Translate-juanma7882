@@ -3,7 +3,41 @@ import { describe, test } from 'node:test'
 
 import { toDesktopDip } from './geometry.ts'
 import type { DisplayInfo } from './geometry.ts'
-import { DEFAULT_GAP, placeOutside } from './overlay-placement.ts'
+import { DEFAULT_GAP, fitManualRect, placeOutside } from './overlay-placement.ts'
+
+describe('fitManualRect', () => {
+  // Monitor principal de 1920×1080 al 150 % (1280×720 DIP) y otro a la derecha, algo más abajo.
+  const primary = { id: 1, workArea: { x: 0, y: 0, width: 1280, height: 720 } }
+  const right = { id: 2, workArea: { x: 1280, y: 40, width: 1280, height: 1024 } }
+  const displays = [primary, right]
+
+  test('un recuadro guardado cerca del borde inferior sube hasta verse entero (el centro caía fuera)', () => {
+    const fitted = fitManualRect({ x: 84, y: 677, width: 1100, height: 102 }, displays)
+    assert.equal(fitted?.display.id, 1)
+    assert.deepEqual(fitted?.rect, { x: 84, y: 720 - 102, width: 1100, height: 102 })
+  })
+
+  test('si ya cabe no se mueve', () => {
+    assert.deepEqual(fitManualRect({ x: 1400, y: 300, width: 600, height: 100 }, displays)?.rect, { x: 1400, y: 300, width: 600, height: 100 })
+  })
+
+  test('elige el monitor de la esquina superior izquierda y recorta lo que no cabe', () => {
+    const fitted = fitManualRect({ x: 1000, y: 100, width: 1500, height: 100 }, displays)
+    assert.equal(fitted?.display.id, 1)
+    assert.deepEqual(fitted?.rect, { x: 0, y: 100, width: 1280, height: 100 })
+  })
+
+  test('en un hueco o un monitor que ya no está, va al más cercano', () => {
+    const fitted = fitManualRect({ x: 1400, y: 0, width: 300, height: 100 }, displays) // encima del monitor derecho
+    assert.equal(fitted?.display.id, 2)
+    assert.deepEqual(fitted?.rect, { x: 1400, y: 40, width: 300, height: 100 })
+    assert.equal(fitManualRect({ x: 5000, y: 5000, width: 300, height: 100 }, displays)?.display.id, 2)
+  })
+
+  test('sin monitores, null', () => {
+    assert.equal(fitManualRect({ x: 0, y: 0, width: 10, height: 10 }, []), null)
+  })
+})
 
 const screen = { x: 0, y: 0, width: 1920, height: 1080 }
 const overlay = { width: 800, height: 120 }

@@ -6,10 +6,12 @@
 //! - macOS: CoreAudio vía `cpal` (captura del dispositivo de salida; ver docs/adr/0004-audio-stt.md).
 
 mod chunker;
+mod mic_error;
 mod resample;
 mod unsupported_lister;
 
 pub use chunker::{CHUNK_SAMPLES, Chunker};
+pub use mic_error::{microphone_open_error, no_microphone};
 pub use resample::{Resampler, to_mono};
 pub use unsupported_lister::UnsupportedSourceLister;
 
@@ -21,7 +23,7 @@ pub use pulse_source::{SinkInputMeta, group_by_program, program_name, resolve_in
 #[cfg(all(feature = "audio-loopback", target_os = "linux"))]
 mod pulse;
 #[cfg(all(feature = "audio-loopback", target_os = "linux"))]
-pub use pulse::{PulseLoopback, PulseSourceLister};
+pub use pulse::{PulseLoopback, PulseMicrophone, PulseSourceLister};
 
 #[cfg(all(
     feature = "audio-loopback",
@@ -32,7 +34,16 @@ mod cpal_loopback;
     feature = "audio-loopback",
     any(target_os = "windows", target_os = "macos")
 ))]
-pub use cpal_loopback::CpalLoopback;
+pub use cpal_loopback::{CpalLoopback, CpalMicrophone};
+
+/// Captura del micrófono por defecto de esta plataforma, si el build la incluye.
+#[cfg(all(feature = "audio-loopback", target_os = "linux"))]
+pub type Microphone = PulseMicrophone;
+#[cfg(all(
+    feature = "audio-loopback",
+    any(target_os = "windows", target_os = "macos")
+))]
+pub type Microphone = CpalMicrophone;
 
 /// Captura de audio del sistema de esta plataforma, si el build la incluye.
 #[cfg(all(feature = "audio-loopback", target_os = "linux"))]

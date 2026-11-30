@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use tr_adapters::perf::PerfConfig;
 use tr_core::{
-    AudioCapture, CoreError, Lang, OcrEngine, Result, ScreenCapture, SpeechToText, Translator,
+    AudioCapture, AudioSource, ChunkCallback, CoreError, Lang, OcrEngine, Result, ScreenCapture,
+    SpeechToText, Translator,
 };
 use tr_models::{Manifest, ModelManager};
 
@@ -107,9 +108,44 @@ fn translator(
     Err(not_available("translation"))
 }
 
+/// Captura real: el micrófono lo abre su propio adaptador y el resto de fuentes, la de la plataforma.
 #[cfg(feature = "audio-loopback")]
 pub(crate) fn audio() -> Result<Box<dyn AudioCapture>> {
-    Ok(Box::new(tr_adapters::audio::PlatformAudioCapture::new()))
+    Ok(Box::new(MicRouted::new(
+        Box::new(tr_adapters::audio::PlatformAudioCapture::new()),
+        Box::new(tr_adapters::audio::Microphone::new()),
+    )))
+}
+
+/// Envía [`AudioSource::Microphone`] a la captura del micrófono y las demás fuentes a la del sistema.
+pub(crate) struct MicRouted {
+    system: Box<dyn AudioCapture>,
+    microphone: Box<dyn AudioCapture>,
+}
+
+impl MicRouted {
+    pub(crate) fn new(system: Box<dyn AudioCapture>, microphone: Box<dyn AudioCapture>) -> Self {
+        Self { system, microphone }
+    }
+}
+
+impl AudioCapture for MicRouted {
+    fn start(&mut self, on_chunk: ChunkCallback) -> Result<()> {
+        self.system.start(on_chunk)
+    }
+
+    fn start_source(&mut self, source: &AudioSource, on_chunk: ChunkCallback) -> Result<()> {
+        match source {
+            AudioSource::Microphone => self.microphone.start_source(source, on_chunk),
+            _ => self.system.start_source(source, on_chunk),
+        }
+    }
+
+    /// Detiene las dos: solo una está abierta y `stop` es idempotente en ambas.
+    fn stop(&mut self) {
+        self.system.stop();
+        self.microphone.stop();
+    }
 }
 #[cfg(not(feature = "audio-loopback"))]
 pub(crate) fn audio() -> Result<Box<dyn AudioCapture>> {
@@ -257,6 +293,31 @@ pub(crate) fn audio_parts(
         translators: translators?,
         audio: audio()?,
     })
+}
+
+#[cfg(test)]
+mod mic_routed_tests {
+    use super::*;
+    use tr_core::testing::FakeAudio;
+
+    #[test]
+    fn el_microfono_va_a_su_captura_y_el_resto_a_la_del_sistema() {
+        let (system, mic) = (FakeAudio::new(), FakeAudio::new());
+        let mut routed = MicRouted::new(Box::new(system.clone()), Box::new(mic.clone()));
+        routed
+            .start_source(&AudioSource::Microphone, Box::new(|_| {}))
+            .unwrap();
+        assert!(mic.is_running() && !system.is_running());
+        routed.stop();
+        assert!(!mic.is_running());
+        routed
+            .start_source(&AudioSource::System, Box::new(|_| {}))
+            .unwrap();
+        assert!(system.is_running() && !mic.is_running());
+        routed.stop();
+        routed.stop(); // idempotente
+        assert_eq!((system.stop_count(), mic.stop_count()), (1, 1));
+    }
 }
 
 #[cfg(test)]

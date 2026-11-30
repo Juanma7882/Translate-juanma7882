@@ -14,7 +14,7 @@ use crate::ports::{
     AudioCapture, ChunkCallback, Clock, EventSink, OcrEngine, ScreenCapture, SpeechToText,
     Translator,
 };
-use crate::types::{AudioChunk, Event, Frame, Lang, Region, Segment, TextBlock};
+use crate::types::{AudioChunk, AudioSource, Event, Frame, Lang, Region, Segment, TextBlock};
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -231,6 +231,7 @@ struct AudioState {
     start_count: usize,
     stop_count: usize,
     fail_start: Option<CoreError>,
+    last_source: Option<AudioSource>,
 }
 
 #[derive(Clone, Default)]
@@ -269,6 +270,11 @@ impl FakeAudio {
     pub fn stop_count(&self) -> usize {
         lock(&self.0).stop_count
     }
+
+    /// Fuente del último `start_source` (`None` si se arrancó con `start`).
+    pub fn last_source(&self) -> Option<AudioSource> {
+        lock(&self.0).last_source.clone()
+    }
 }
 
 impl AudioCapture for FakeAudio {
@@ -280,6 +286,14 @@ impl AudioCapture for FakeAudio {
         s.start_count += 1;
         s.running = true;
         s.callback = Some(on_chunk);
+        s.last_source = None;
+        Ok(())
+    }
+
+    /// Admite cualquier fuente (sistema, aplicación o micrófono) y la recuerda.
+    fn start_source(&mut self, source: &AudioSource, on_chunk: ChunkCallback) -> Result<()> {
+        self.start(on_chunk)?;
+        lock(&self.0).last_source = Some(source.clone());
         Ok(())
     }
 

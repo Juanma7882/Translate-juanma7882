@@ -25,17 +25,23 @@ pub trait AudioCapture: Send {
     fn start(&mut self, on_chunk: ChunkCallback) -> Result<()>;
 
     /// Captura de la fuente elegida. Por defecto solo admite el sistema; las plataformas con
-    /// captura por aplicación lo sustituyen.
+    /// captura por aplicación lo sustituyen, y el micrófono lo atiende su propio adaptador.
     fn start_source(&mut self, source: &AudioSource, on_chunk: ChunkCallback) -> Result<()> {
         match source {
             AudioSource::System => self.start(on_chunk),
             AudioSource::Process { .. } => Err(CoreError::Capture(
                 "capturing a single application is not supported on this platform".into(),
             )),
+            AudioSource::Microphone => Err(microphone_not_supported()),
         }
     }
 
     fn stop(&mut self);
+}
+
+/// Error de una captura que no sabe abrir el micrófono (el micrófono tiene su propio adaptador).
+pub fn microphone_not_supported() -> CoreError {
+    CoreError::Capture("this audio capture cannot open the microphone".into())
 }
 
 /// Enumera las aplicaciones que reproducen audio, sin abrir ninguna captura.
@@ -75,4 +81,53 @@ pub trait EventSink: Send + Sync {
 pub trait Clock: Send + Sync {
     fn now(&self) -> Duration;
     fn sleep(&self, duration: Duration);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Captura que solo sabe abrir el sistema (usa la implementación por defecto de `start_source`).
+    struct SystemOnly {
+        starts: usize,
+    }
+
+    impl AudioCapture for SystemOnly {
+        fn start(&mut self, _on_chunk: ChunkCallback) -> Result<()> {
+            self.starts += 1;
+            Ok(())
+        }
+
+        fn stop(&mut self) {}
+    }
+
+    #[test]
+    fn una_captura_sin_soporte_de_microfono_lo_rechaza_sin_arrancar() {
+        let mut capture = SystemOnly { starts: 0 };
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let result = capture.start_source(
+            &AudioSource::Microphone,
+            Box::new(move |_| {
+                counted.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
+        assert!(matches!(result, Err(CoreError::Capture(_))));
+        assert_eq!(
+            capture.starts, 0,
+            "no debe abrir el sistema en lugar del micrófono"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn el_sistema_sigue_usando_start() {
+        let mut capture = SystemOnly { starts: 0 };
+        capture
+            .start_source(&AudioSource::System, Box::new(|_| {}))
+            .unwrap();
+        assert_eq!(capture.starts, 1);
+    }
 }

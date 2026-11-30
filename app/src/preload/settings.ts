@@ -42,6 +42,8 @@ const AUDIO_LEVEL = 'audio:level' satisfies typeof Channel.audioLevel
 const AUDIO_VOICE_THRESHOLD = 'audio:voice-threshold' satisfies typeof Channel.audioVoiceThreshold
 const AUDIO_WATCH = 'audio:watch' satisfies typeof Channel.audioWatch
 const AUDIO_MONITOR_STATE = 'audio:monitor-state' satisfies typeof Channel.audioMonitorState
+const SHOW_TAB = 'settings:show-tab' satisfies typeof Channel.settingsShowTab
+const TRANSCRIPTION_OPEN = 'transcription:open' satisfies typeof Channel.transcriptionOpen
 
 const api: SettingsApi = {
   getSettings: () => ipcRenderer.invoke(GET),
@@ -94,6 +96,12 @@ const api: SettingsApi = {
   onMonitorState(listener) {
     ipcRenderer.on(AUDIO_MONITOR_STATE, (_event, state: MonitorState) => listener(state))
   },
+  onShowTab(listener) {
+    ipcRenderer.on(SHOW_TAB, (_event, tab: unknown) => {
+      if (typeof tab === 'string') listener(tab)
+    })
+  },
+  openTranscription: () => ipcRenderer.invoke(TRANSCRIPTION_OPEN) as Promise<void>,
 }
 
 contextBridge.exposeInMainWorld('trSettings', api)

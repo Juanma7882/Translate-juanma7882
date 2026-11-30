@@ -33,6 +33,7 @@ const SILENCE_CHUNKS: usize = 4;
 /// Amplitud del habla de demostración: todo el sistema suena más fuerte que una sola aplicación.
 const SYSTEM_AMPLITUDE: f32 = 0.3;
 const APP_AMPLITUDE: f32 = 0.15;
+const MIC_AMPLITUDE: f32 = 0.2;
 
 /// Pantalla cuyo brillo cambia cada `FRAMES_PER_TEXT` capturas.
 #[derive(Default)]
@@ -176,7 +177,7 @@ impl AudioCapture for DemoAudio {
         self.run(SYSTEM_AMPLITUDE, on_chunk)
     }
 
-    /// Admite el sistema y las aplicaciones de [`DEMO_APPS`]; otra aplicación no existe.
+    /// Admite el sistema, el micrófono y las aplicaciones de [`DEMO_APPS`]; otra aplicación no existe.
     fn start_source(&mut self, source: &AudioSource, on_chunk: ChunkCallback) -> Result<()> {
         match source {
             AudioSource::System => self.start(on_chunk),
@@ -189,6 +190,7 @@ impl AudioCapture for DemoAudio {
                     ))
                 }
             }
+            AudioSource::Microphone => self.run(MIC_AMPLITUDE, on_chunk),
         }
     }
 

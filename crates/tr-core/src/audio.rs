@@ -921,6 +921,68 @@ mod tests {
         pipeline.stop(); // idempotente
     }
 
+    /// Aplica una fuente al arrancar, como hace la composición del motor.
+    struct WithSource(FakeAudio, crate::types::AudioSource);
+
+    impl AudioCapture for WithSource {
+        fn start(&mut self, on_chunk: crate::ports::ChunkCallback) -> Result<()> {
+            let source = self.1.clone();
+            self.0.start_source(&source, on_chunk)
+        }
+
+        fn stop(&mut self) {
+            self.0.stop();
+        }
+    }
+
+    #[test]
+    fn transcripcion_del_microfono_sin_destinos_solo_emite_el_original() {
+        let (processor, stt, sink, _) = rig_with_targets(&[]);
+        stt.push_segments(vec![partial_segment("hola")]);
+        stt.push_segments(vec![final_segment("hola a todos")]);
+        let audio = FakeAudio::new();
+        let capture = WithSource(audio.clone(), crate::types::AudioSource::Microphone);
+        let mut pipeline =
+            AudioPipeline::start(Box::new(capture), processor, Arc::new(sink.clone())).unwrap();
+        assert_eq!(
+            audio.last_source(),
+            Some(crate::types::AudioSource::Microphone)
+        );
+        for i in 0..12 {
+            audio.feed(chunk(SPEECH, 100, i * 100));
+        }
+        for i in 12..16 {
+            audio.feed(chunk(0.0, 100, i * 100));
+        }
+        let done = sink.wait_until(Duration::from_secs(2), |events| {
+            events
+                .iter()
+                .any(|e| matches!(e, Event::Subtitle { is_final: true, .. }))
+        });
+        pipeline.stop();
+        assert!(done, "debe llegar el final");
+        let subtitles: Vec<_> = sink
+            .events()
+            .into_iter()
+            .filter_map(|e| match e {
+                Event::Subtitle {
+                    original,
+                    translations,
+                    is_final,
+                    ..
+                } => Some((original, translations.len(), is_final)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            subtitles,
+            [
+                ("hola".to_string(), 0, false),
+                ("hola a todos".to_string(), 0, true)
+            ]
+        );
+    }
+
     #[test]
     fn pipeline_start_failure_is_returned_and_reported() {
         let rig = rig();

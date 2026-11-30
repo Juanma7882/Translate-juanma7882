@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="__CSP__" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transcripción · Traductor</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="session">
+      <div class="pickers">
+        <label>Fuente
+          <select id="source"></select>
+        </label>
+        <label>Idioma
+          <select id="lang"></select>
+        </label>
+        <div class="view-tools" role="group" aria-label="Lectura">
+          <button id="font-down" type="button" aria-label="Reducir la letra">A−</button>
+          <button id="font-up" type="button" aria-label="Agrandar la letra">A+</button>
+          <button id="pin" type="button" aria-pressed="false">Siempre visible</button>
+        </div>
+      </div>
+      <p class="status-line">
+        <span id="status" role="status">En reposo</span>
+        <span id="mic" class="mic" hidden>● Micrófono en uso</span>
+      </p>
+      <div class="meter" aria-hidden="true"><div id="meter-fill" class="meter-fill"></div></div>
+      <div id="banner" class="banner" role="alert" hidden>
+        <span id="banner-text"></span>
+        <button id="banner-action" type="button" hidden></button>
+      </div>
+      <p id="toast" class="toast" role="status" hidden></p>
+    </header>
+
+    <main class="history-wrap">
+      <p id="dropped" class="dropped" hidden></p>
+      <p id="summary" class="summary" hidden></p>
+      <div id="log" class="log" role="log" aria-live="polite" aria-label="Transcripción" tabindex="0">
+        <p id="empty" class="empty">Elige fuente e idioma y pulsa Iniciar</p>
+        <p id="partial" class="partial" aria-hidden="true" hidden></p>
+      </div>
+      <button id="to-end" class="to-end" type="button" hidden>↓ Ir al final</button>
+    </main>
+
+    <footer class="actions">
+      <div id="confirm" class="confirm" role="group" hidden>
+        <span id="confirm-text"></span>
+        <span class="confirm-buttons" id="confirm-buttons"></span>
+      </div>
+      <div class="buttons">
+        <button id="primary" type="button" class="primary">Iniciar</button>
+        <button id="stop" type="button" hidden>Detener</button>
+        <span class="spacer"></span>
+        <button id="copy" type="button">Copiar todo</button>
+        <button id="clear" type="button">Limpiar</button>
+      </div>
+      <p id="saving" class="saving" hidden>Guardando la transcripción</p>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

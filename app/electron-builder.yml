@@ -56,7 +56,7 @@ mac:
   notarize: false
   extendInfo:
     NSScreenCaptureUsageDescription: Translate lee el texto de la región que eliges para traducirlo.
-    NSMicrophoneUsageDescription: Translate escucha el audio para generar subtítulos traducidos.
+    NSMicrophoneUsageDescription: Translate usa el micrófono solo cuando inicias una transcripción con la fuente «Micrófono»; el audio no sale de tu equipo.
     NSAudioCaptureUsageDescription: Translate captura el audio del sistema para generar subtítulos traducidos.
 
 linux:

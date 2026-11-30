@@ -35,8 +35,8 @@ export type EngineEvent = {
   [K in EngineEventName]: { name: K; payload: EngineEventMap[K] }
 }[EngineEventName]
 
-/** Fuente de audio que entiende el motor: `id` sale de `listAudioSources`. */
-export type AudioSourceRequest = { kind: 'system' } | { kind: 'app'; id: number; name: string }
+/** Fuente de audio que entiende el motor: `id` sale de `listAudioSources`; el micrófono es el predeterminado. */
+export type AudioSourceRequest = { kind: 'system' } | { kind: 'app'; id: number; name: string } | { kind: 'microphone' }
 
 /** Órdenes de main hacia el motor. */
 export type Command =

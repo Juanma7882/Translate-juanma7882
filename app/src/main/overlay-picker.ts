@@ -8,6 +8,7 @@ import { monitorIndex, toDipRect } from '../shared/geometry.ts'
 import type { DisplayInfo } from '../shared/geometry.ts'
 import { Channel } from '../shared/ipc.ts'
 import type { DipRect, SelectorInit } from '../shared/ipc.ts'
+import { fitManualRect } from '../shared/overlay-placement.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { WindowManager } from './windows.ts'
 
@@ -25,9 +26,6 @@ export interface DisplaySource {
 
 const NEXT_DISPLAY = Symbol('next-display')
 const PREVIEW_MS = 2500
-
-const contains = (d: DisplayInfo, p: { x: number; y: number }): boolean =>
-  p.x >= d.bounds.x && p.x < d.bounds.x + d.bounds.width && p.y >= d.bounds.y && p.y < d.bounds.y + d.bounds.height
 
 const toLocal = (rect: DipRect, d: DisplayInfo): DipRect => ({ x: rect.x - d.bounds.x, y: rect.y - d.bounds.y, width: rect.width, height: rect.height })
 
@@ -58,17 +56,18 @@ export class OverlayPicker {
   async preview(): Promise<boolean> {
     if (this.pending || !this.current) return false
     const all = this.displays.all()
-    const center = { x: this.current.x + this.current.width / 2, y: this.current.y + this.current.height / 2 }
-    const display = all.find((d) => contains(d, center))
-    const electronDisplay = display && screen.getAllDisplays().find((d) => d.id === display.id)
-    if (!display || !electronDisplay) return false
+    // El mismo recuadro que usa el overlay: ajustado a la pantalla aunque se guardara cerca del borde.
+    const fitted = fitManualRect(this.current, all)
+    const electronDisplay = fitted && screen.getAllDisplays().find((d) => d.id === fitted.display.id)
+    if (!fitted || !electronDisplay) return false
+    const { display, rect } = fitted
 
     // Una ventana de selector que siga abierta (otra vista previa) se reutilizaría con su estado: se cierra antes.
     this.windows.close('selector')
     const window = await this.windows.openSelector(electronDisplay)
     window.setIgnoreMouseEvents(true)
     window.setAlwaysOnTop(true, 'screen-saver')
-    const init: SelectorInit = { lastRegion: toLocal(this.current, display), screen: { index: monitorIndex(all, display) + 1, total: all.length }, preview: true, purpose: 'overlay' }
+    const init: SelectorInit = { lastRegion: toLocal(rect, display), screen: { index: monitorIndex(all, display) + 1, total: all.length }, preview: true, purpose: 'overlay' }
     window.webContents.send(Channel.selectorInit, init)
     // Solo cierra esta ventana: si entretanto se abrió un selector, no lo toca.
     const timer = setTimeout(() => {
@@ -80,10 +79,8 @@ export class OverlayPicker {
 
   private startDisplay(): DisplayInfo {
     const all = this.displays.all()
-    if (this.current) {
-      const at = all.find((d) => contains(d, { x: this.current!.x + this.current!.width / 2, y: this.current!.y + this.current!.height / 2 }))
-      if (at) return at
-    }
+    const fitted = this.current && fitManualRect(this.current, all)
+    if (fitted) return fitted.display
     return toDipRect(this.region, all)?.display ?? this.displays.underCursor()
   }
 
@@ -145,9 +142,9 @@ export class OverlayPicker {
       window.once('closed', () => finish(null))
 
       // Recuadro previo = posición actual de los subtítulos (Enter la conserva), nunca la región a traducir.
-      const onThis = this.current && contains(display, { x: this.current.x + this.current.width / 2, y: this.current.y + this.current.height / 2 })
+      const fitted = this.current && fitManualRect(this.current, all)
       const init: SelectorInit = {
-        lastRegion: onThis && this.current ? toLocal(this.current, display) : null,
+        lastRegion: fitted && fitted.display.id === display.id ? toLocal(fitted.rect, display) : null,
         screen: { index: monitorIndex(all, display) + 1, total: all.length },
         purpose: 'overlay',
       }

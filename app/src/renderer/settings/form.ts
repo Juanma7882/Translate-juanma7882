@@ -140,6 +140,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   'invalid shortcuts.selectRegion': 'El atajo para elegir región no es válido (por ejemplo, CommandOrControl+Shift+T).',
   'invalid shortcuts.togglePause': 'El atajo para pausar no es válido (por ejemplo, CommandOrControl+Shift+P).',
   'invalid shortcuts.toggleMode': 'El atajo para cambiar de modo no es válido (por ejemplo, CommandOrControl+Shift+M).',
+  'invalid shortcuts.toggleTranscription': 'El atajo para abrir la transcripción no es válido (por ejemplo, CommandOrControl+Shift+L).',
 }
 
 export function describeError(code: string): string {
@@ -285,6 +286,7 @@ const FIELD_IDS: Record<string, string> = {
   'invalid shortcuts.selectRegion': 'shortcut-select',
   'invalid shortcuts.togglePause': 'shortcut-pause',
   'invalid shortcuts.toggleMode': 'shortcut-mode',
+  'invalid shortcuts.toggleTranscription': 'shortcut-transcription',
 }
 
 /** Identificador del control al que pertenece un error (para mostrarlo junto a él), o `null` si es general. */

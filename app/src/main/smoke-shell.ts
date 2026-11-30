@@ -106,7 +106,7 @@ export async function runShellSmoke(host: EngineHost, windows: WindowManager, di
   expect(notices.some((n) => n.level === 'warning' && n.message.includes('Alt+Taken') && n.message.includes('Ajustes')), `aviso de atajo en conflicto: ${JSON.stringify(notices)}`)
   expect(shortcuts.active.has('CommandOrControl+Shift+T') && !shortcuts.active.has('Alt+Taken'), 'solo el atajo libre queda registrado')
   settings.update({ shortcuts: { togglePause: 'Alt+Free' } })
-  expect(shortcuts.active.has('Alt+Free') && shortcuts.active.size === 3, 'al cambiar el atajo se vuelve a registrar')
+  expect(shortcuts.active.has('Alt+Free') && shortcuts.active.size === 4, 'al cambiar el atajo se vuelve a registrar')
   ok('un atajo en conflicto se informa y uno libre se registra al cambiarlo')
 
   // Bandeja en reposo.

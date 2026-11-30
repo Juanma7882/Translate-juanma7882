@@ -65,10 +65,12 @@ export function startRegionTranslation(rect: Rect, from: string, to: string[]): 
  */
 export function startAudioSubtitles(from: string, to: string[], source?: AudioSourceSelection): void
 
-/** Fuente de audio: todo el sistema o una aplicación (id de proceso y nombre de programa). */
+/** Fuente de audio: todo el sistema, una aplicación (id de proceso y nombre de programa) o el micrófono. */
 export type AudioSourceSelection =
   | { kind: 'system' }
   | { kind: 'app'; id: number; name: string }
+  /** El micrófono predeterminado. No vale para `startAudioMonitor`: solo se abre al iniciar una sesión. */
+  | { kind: 'microphone' }
 
 /** Aplicación que está reproduciendo audio. */
 export interface AudioApp {

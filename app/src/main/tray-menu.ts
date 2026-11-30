@@ -14,6 +14,8 @@ export interface TrayActions {
   setMode(mode: Mode): void
   /** Activa o desactiva el guardado de la transcripción. */
   setTranscript(enabled: boolean): void
+  /** Abre la ventana de Transcripción (no inicia nada). */
+  openTranscription(): void
   openSettings(): void
   quit(): void
 }
@@ -29,8 +31,30 @@ export interface TrayTranscript {
 
 const NO_TRANSCRIPT: TrayTranscript = { enabled: false, hasDir: false, saving: false }
 
+/** Estado del módulo Transcripción para la bandeja. */
+export interface TrayTranscription {
+  /** Hay una sesión de transcripción transcribiendo. */
+  active: boolean
+  /** Con el micrófono abierto. */
+  microphone: boolean
+}
+
+const NO_TRANSCRIPTION: TrayTranscription = { active: false, microphone: false }
+
+function transcriptionLabel(t: TrayTranscription): string {
+  if (t.microphone) return 'Transcripción (micrófono en uso)…'
+  return t.active ? 'Transcripción (transcribiendo)…' : 'Transcripción…'
+}
+
 /** `mode` es el modo elegido en los ajustes (el activo, si lo hay, está en `state.mode`). */
-export function trayTemplate(state: AppState, hasRegion: boolean, actions: TrayActions, mode: Mode = 'auto', transcript: TrayTranscript = NO_TRANSCRIPT): MenuItemConstructorOptions[] {
+export function trayTemplate(
+  state: AppState,
+  hasRegion: boolean,
+  actions: TrayActions,
+  mode: Mode = 'auto',
+  transcript: TrayTranscript = NO_TRANSCRIPT,
+  transcription: TrayTranscription = NO_TRANSCRIPTION,
+): MenuItemConstructorOptions[] {
   return [
     { label: 'Elegir región…', click: () => actions.chooseRegion() },
     {
@@ -39,6 +63,7 @@ export function trayTemplate(state: AppState, hasRegion: boolean, actions: TrayA
       enabled: (hasRegion || !needsRegion(mode)) && !state.running && state.phase !== 'starting',
       click: () => actions.translateLast(),
     },
+    { label: transcriptionLabel(transcription), click: () => actions.openTranscription() },
     { label: state.paused ? 'Reanudar' : 'Pausar', enabled: state.running, click: () => actions.togglePause() },
     { label: 'Detener', enabled: state.running, click: () => actions.stop() },
     { type: 'separator' },
@@ -60,8 +85,9 @@ export function trayTemplate(state: AppState, hasRegion: boolean, actions: TrayA
   ]
 }
 
-export function trayTooltip(state: AppState, saving = false): string {
-  return `${sessionTooltip(state)}${saving ? ' · guardando transcripción' : ''}`
+export function trayTooltip(state: AppState, saving = false, transcription: TrayTranscription = NO_TRANSCRIPTION): string {
+  const session = transcription.active ? `Traductor · transcribiendo${transcription.microphone ? ' (micrófono en uso)' : ''}` : sessionTooltip(state)
+  return `${session}${saving ? ' · guardando transcripción' : ''}`
 }
 
 function sessionTooltip(state: AppState): string {

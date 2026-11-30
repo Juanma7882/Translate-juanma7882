@@ -48,7 +48,8 @@ describe('exportar e importar', () => {
   test('la exportación no lleva ninguna preferencia de transcripción', () => {
     const exported = exportSettings(active)
     assert.equal('transcript' in exported.settings, false)
-    assert.doesNotMatch(JSON.stringify(exported), /privado|transcript/)
+    // La clave exacta: `transcription` (el módulo) sí se exporta; el guardado no.
+    assert.doesNotMatch(JSON.stringify(exported), /privado|"transcript"/)
   })
 
   test('importar conserva la transcripción actual y no puede activarla', () => {

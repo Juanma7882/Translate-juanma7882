@@ -18,6 +18,7 @@
     "smoke:selector": "pnpm run build && TR_SMOKE=selector electron . --no-sandbox",
     "smoke:settings": "pnpm run build && TR_SMOKE=settings electron . --no-sandbox",
     "smoke:shell": "pnpm run build && TR_SMOKE=shell electron . --no-sandbox",
+    "smoke:transcript": "pnpm run build && TR_SMOKE=transcript electron . --no-sandbox",
     "smoke:e2e": "pnpm run build && TR_SMOKE=e2e ../scripts/with-xvfb.sh electron . --no-sandbox"
   },
   "dependencies": {},

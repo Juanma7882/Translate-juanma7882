@@ -14,6 +14,7 @@ import { Channel } from '../shared/ipc.ts'
 import type { AppState, AudioSourceChoice, Notice, OverlayText, SessionPhase } from '../shared/ipc.ts'
 import { initialActive, needsRegion, nextMode } from '../shared/mode.ts'
 import type { Mode } from '../shared/mode.ts'
+import { overlayHeight, trackPlan } from '../shared/overlay-layout.ts'
 import type { AudioSourceRequest, EngineEvent } from '../shared/protocol.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { EngineHost } from './engine-host.ts'
@@ -21,6 +22,7 @@ import { noticeForCrash, noticeForEngineError, noticeForStartFailure } from './n
 import type { DipRect } from '../shared/ipc.ts'
 import type { OverlayPosition } from './overlay-picker.ts'
 import type { RegionPicker } from './region-picker.ts'
+import type { SessionArbiter } from './session-arbiter.ts'
 import type { SettingsStore } from './settings-store.ts'
 import type { WindowManager } from './windows.ts'
 
@@ -50,7 +52,12 @@ export interface ControllerDeps {
   timers?: ControllerTimers
   /** Espera entre intentos mientras se aguarda a la aplicación elegida. */
   waitRetryMs?: number
+  /** Reparto del motor con el módulo Transcripción (una sesión a la vez). Sin él, el motor es solo suyo. */
+  arbiter?: SessionArbiter
 }
+
+/** Aviso al detener la transcripción para empezar a traducir. */
+export const TRANSCRIPTION_STOPPED_NOTICE: Notice = { level: 'info', message: 'Se detuvo la transcripción para traducir' }
 
 interface ControllerEvents {
   state: [AppState]
@@ -105,13 +112,22 @@ export class AppController extends EventEmitter<ControllerEvents> {
     this.deps = deps
     this.timers = deps.timers ?? realTimers
     this.waitRetryMs = deps.waitRetryMs ?? WAIT_RETRY_MS
-    deps.host.on('event', (event) => this.onEngineEvent(event))
+    deps.host.on('event', (event) => {
+      // Con una transcripción dueña del motor, sus eventos no son de esta sesión.
+      if (deps.arbiter && !deps.arbiter.accepts('translation')) return
+      this.onEngineEvent(event)
+    })
     deps.host.on('crashed', ({ restartInMs }) => {
+      // La caída de una transcripción la avisa su propio módulo.
+      if (deps.arbiter && deps.arbiter.owner === 'transcription') return
       this.crashedWhileRunning = this.current.running
       this.cancelWait()
       this.setState({ ...IDLE })
+      deps.arbiter?.release('translation')
       this.emit('notice', noticeForCrash(restartInMs))
     })
+    // Si la transcripción reclama el motor, esta sesión se detiene (el aviso lo da quien reclama).
+    deps.arbiter?.register('translation', () => this.stop())
     deps.host.on('ready', () => {
       if (!this.crashedWhileRunning || !this.session) return
       this.crashedWhileRunning = false
@@ -148,9 +164,9 @@ export class AppController extends EventEmitter<ControllerEvents> {
 
   /** Recuadro actual de los subtítulos en el escritorio, si tienen posición manual (el alto es el de las líneas configuradas). */
   private overlayRect(): { x: number; y: number; width: number; height: number } | null {
-    const { overlay } = this.deps.settings.get()
+    const { overlay, targets } = this.deps.settings.get()
     if (overlay.placement !== 'manual') return null
-    return { x: overlay.x, y: overlay.y, width: overlay.width, height: Math.round(overlay.fontSize * 1.4 * overlay.maxLines + 24) }
+    return { x: overlay.x, y: overlay.y, width: overlay.width, height: overlayHeight(overlay.fontSize, overlay.maxLines, trackPlan(targets, overlay.showOriginal)) }
   }
 
   /** Abre el selector de subtítulos y guarda el recuadro elegido como posición manual. */
@@ -341,6 +357,7 @@ export class AppController extends EventEmitter<ControllerEvents> {
     this.setState({ running: true, paused: false, mode: initialActive(mode), phase: 'starting' })
     let resolved: Resolved | null = null
     try {
+      if ((await this.deps.arbiter?.claim('translation')) === 'transcription') this.emit('notice', TRANSCRIPTION_STOPPED_NOTICE)
       await host.whenReady()
       await this.deps.configure()
       if (mode === 'audio') {
@@ -354,6 +371,7 @@ export class AppController extends EventEmitter<ControllerEvents> {
       this.starting = false
       this.session = null
       this.sessionMode = null
+      this.deps.arbiter?.release('translation')
       this.setState({ ...IDLE, phase: 'error' })
       this.emit('notice', error instanceof SourceError ? error.notice : noticeForStartFailure(error instanceof Error ? error.message : String(error)))
       return false
@@ -371,6 +389,7 @@ export class AppController extends EventEmitter<ControllerEvents> {
     this.session = null
     this.sessionMode = null
     this.crashedWhileRunning = false
+    this.deps.arbiter?.release('translation')
     this.setState({ ...IDLE })
     if (this.deps.host.isReady) await this.deps.host.send({ type: 'stop' }).catch(() => undefined)
     this.deps.windows.get('overlay')?.webContents.send(Channel.overlayClear)

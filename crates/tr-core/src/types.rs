@@ -198,13 +198,15 @@ pub enum Mode {
     Paused,
 }
 
-/// De dónde se captura el audio: todo el sistema o una aplicación concreta.
+/// De dónde se captura el audio: todo el sistema, una aplicación concreta o el micrófono.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum AudioSource {
     #[default]
     System,
     /// Una aplicación, por identificador de proceso (válido solo durante la sesión) y nombre de programa.
     Process { id: u32, name: String },
+    /// El dispositivo de entrada predeterminado. Nunca se abre para la escucha previa.
+    Microphone,
 }
 
 /// Aplicación que está reproduciendo audio. Solo metadatos: nunca audio.

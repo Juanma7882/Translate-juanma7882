@@ -387,3 +387,17 @@ fn invalid_target_lists_are_rejected_without_starting_anything() {
         assert!(!engine.is_running());
     }
 }
+
+#[test]
+fn transcribir_el_microfono_sin_destinos_emite_finales_sin_traducir() {
+    let (mut engine, sink) = engine(fast_config());
+    engine
+        .start_audio(lang("es"), Vec::new(), tr_core::AudioSource::Microphone)
+        .unwrap();
+    assert!(sink.wait_until(WAIT, |e| e.iter().any(|ev| matches!(
+        ev,
+        Event::Subtitle { is_final: true, translations, .. } if translations.is_empty()
+    ))));
+    engine.stop();
+    assert!(!engine.is_running());
+}

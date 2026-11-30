@@ -149,6 +149,14 @@ export function HomePanel({ api, settings, appState, notice, levels, catalog, pr
         <SourcePicker api={api} settings={settings} active={active} save={save} />
         <LevelMeter api={api} levels={levels} active={active} status={meter} settings={settings} save={save} />
       </fieldset>
+
+      <fieldset id="transcription">
+        <legend>Transcribir sin traducir</legend>
+        <p class="hint">Pasa a texto lo que se dice (del sistema, de una aplicación o del micrófono) en una ventana aparte con todo el historial.</p>
+        <button type="button" id="open-transcription" onClick={() => void api.openTranscription()}>
+          Abrir Transcripción
+        </button>
+      </fieldset>
     </>
   )
 }

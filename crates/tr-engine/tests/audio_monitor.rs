@@ -234,3 +234,14 @@ fn a_session_that_fails_on_missing_models_leaves_the_real_preview_running() {
     assert!(engine.is_monitoring(), "faltaban modelos: la escucha sigue");
     engine.stop_audio_monitor();
 }
+
+#[test]
+fn el_microfono_nunca_se_abre_para_la_escucha_previa() {
+    let (mut engine, sink) = engine();
+    let error = engine
+        .start_audio_monitor(AudioSource::Microphone)
+        .unwrap_err();
+    assert!(matches!(error, CoreError::InvalidArgument(_)));
+    assert!(!engine.is_monitoring());
+    assert_silent_for(&sink, "sin niveles: el micrófono no se abrió");
+}

@@ -8,7 +8,7 @@ import type { WindowKind, WindowManager } from './windows.ts'
 
 const API_OF: Record<WindowKind, { global: string; keys: string[] }> = {
   selector: { global: 'trSelector', keys: ['cancel', 'confirm', 'nextDisplay', 'onInit'] },
-  overlay: { global: 'trOverlay', keys: ['drag', 'endMove', 'onClear', 'onMode', 'onMoveMode', 'onShow', 'onStyle'] },
+  overlay: { global: 'trOverlay', keys: ['drag', 'endMove', 'onClear', 'onMode', 'onMoveMode', 'onSaving', 'onShow', 'onStyle'] },
   settings: {
     global: 'trSettings',
     keys: [
@@ -32,10 +32,13 @@ const API_OF: Record<WindowKind, { global: string; keys: string[] }> = {
       'onMoveState',
       'onNotice',
       'onSettingsChanged',
+      'onShowTab',
+      'openTranscription',
       'pauseSession',
       'pickModelsDir',
       'pickOverlayPosition',
       'pickRegion',
+      'pickTranscriptDir',
       'resetSettings',
       'restartSession',
       'resumeSession',
@@ -47,6 +50,28 @@ const API_OF: Record<WindowKind, { global: string; keys: string[] }> = {
       'validateModelsDir',
       'voiceThreshold',
       'watchAudioLevel',
+    ],
+  },
+  transcript: {
+    global: 'trTranscription',
+    keys: [
+      'close',
+      'copy',
+      'init',
+      'listSources',
+      'onCloseRequest',
+      'onLevel',
+      'onLine',
+      'onNotice',
+      'onSaving',
+      'onSettings',
+      'onState',
+      'openLanguages',
+      'pause',
+      'resume',
+      'start',
+      'stop',
+      'update',
     ],
   },
 }
@@ -68,6 +93,7 @@ async function openKind(windows: WindowManager, kind: WindowKind): Promise<Brows
     const { screen } = await import('electron')
     return windows.openSelector(screen.getPrimaryDisplay(), { show: false })
   }
+  if (kind === 'transcript') return windows.openTranscript(false, { show: false })
   return kind === 'overlay' ? windows.openOverlay({ show: false }) : windows.openSettings({ show: false })
 }
 
@@ -121,7 +147,7 @@ async function checkContentPolicy(window: BrowserWindow, kind: WindowKind): Prom
 }
 
 export async function runWindowsSmoke(windows: WindowManager): Promise<void> {
-  const kinds: WindowKind[] = ['selector', 'overlay', 'settings']
+  const kinds: WindowKind[] = ['selector', 'overlay', 'settings', 'transcript']
 
   for (const kind of kinds) {
     const window = await openKind(windows, kind)
@@ -133,12 +159,14 @@ export async function runWindowsSmoke(windows: WindowManager): Promise<void> {
   // Una sola instancia de cada ventana.
   const again = await windows.openSettings({ show: false })
   expect(again === windows.get('settings'), 'abrir dos veces devuelve la misma ventana')
-  expect(windows.openCount === 3, `deberían ser 3 ventanas y hay ${windows.openCount}`)
+  const transcriptAgain = await windows.openTranscript(false, { show: false })
+  expect(transcriptAgain === windows.get('transcript'), 'la ventana de Transcripción también es única')
+  expect(windows.openCount === 4, `deberían ser 4 ventanas y hay ${windows.openCount}`)
   ok('una única instancia por tipo')
 
   // Cerrar una ventana la libera y se puede volver a abrir.
   windows.close('overlay')
-  expect(windows.get('overlay') === undefined && windows.openCount === 2, 'cerrar el overlay lo libera')
+  expect(windows.get('overlay') === undefined && windows.openCount === 3, 'cerrar el overlay lo libera')
   const reopened = await windows.openOverlay({ show: false })
   expect(!reopened.isDestroyed(), 'se puede volver a abrir')
   ok('cerrar y reabrir una ventana')

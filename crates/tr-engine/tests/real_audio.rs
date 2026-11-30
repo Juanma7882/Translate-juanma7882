@@ -186,10 +186,12 @@ fn a_phrase_played_on_the_speakers_becomes_a_translated_subtitle() {
         .filter_map(|e| match e {
             Event::Subtitle {
                 original,
-                translated: Some(t),
+                translations,
                 is_final: true,
                 ..
-            } => Some((original.to_lowercase(), t.to_lowercase())),
+            } => translations
+                .first()
+                .map(|t| (original.to_lowercase(), t.text.to_lowercase())),
             _ => None,
         })
         .collect();
@@ -208,6 +210,79 @@ fn a_phrase_played_on_the_speakers_becomes_a_translated_subtitle() {
         translated.contains("estación") || translated.contains("tren"),
         "{translated}"
     );
+    assert!(
+        events.iter().all(|e| !matches!(e, Event::Error { .. })),
+        "sin errores"
+    );
+}
+
+/// Carpeta temporal con solo el modelo de voz (un enlace al de `TR_MODELS_DIR`): sin traducción.
+fn speech_only_models() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("tr-speech-only-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::os::unix::fs::symlink(
+        models_dir().join("stt-whisper-base"),
+        dir.join("stt-whisper-base"),
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+#[ignore = "necesita modelos reales (TR_MODELS_DIR) y un servidor PulseAudio/PipeWire"]
+fn transcribir_sin_destinos_solo_necesita_el_modelo_de_voz() {
+    let sink = RecordingSink::new();
+    let models = speech_only_models();
+    let mut engine = Engine::new(
+        EngineConfig {
+            engines: EngineKind::Real,
+            models_dir: Some(models.clone()),
+            ..EngineConfig::default()
+        },
+        Arc::new(sink.clone()),
+    );
+    engine
+        .start_audio(
+            Lang::new("en").unwrap(),
+            Vec::new(),
+            tr_core::AudioSource::System,
+        )
+        .expect("arrancar solo con el modelo de voz");
+
+    let mut audio = vec![0i16; 8_000];
+    audio.extend(wav("speech_en.wav"));
+    audio.extend(vec![0i16; 16_000]);
+    thread::spawn(move || play(&audio)).join().unwrap();
+
+    let done = sink.wait_until(Duration::from_secs(30), |events| {
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Subtitle { is_final: true, .. }))
+    });
+    engine.stop();
+    let _ = std::fs::remove_dir_all(&models);
+    let events = sink.events();
+    assert!(done, "no llegó ningún final: {} eventos", events.len());
+    let finals: Vec<&Event> = events
+        .iter()
+        .filter(|e| matches!(e, Event::Subtitle { is_final: true, .. }))
+        .collect();
+    assert!(
+        finals
+            .iter()
+            .all(|e| matches!(e, Event::Subtitle { translations, .. } if translations.is_empty())),
+        "sin traducciones"
+    );
+    let original: String = finals
+        .iter()
+        .filter_map(|e| match e {
+            Event::Subtitle { original, .. } => Some(original.to_lowercase()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(original.contains("train station"), "{original}");
     assert!(
         events.iter().all(|e| !matches!(e, Event::Error { .. })),
         "sin errores"
