@@ -35,7 +35,7 @@ App de escritorio (Windows, macOS, Linux) que traduce texto en pantalla (región
 
 Desarrollo en WSL (Ubuntu); el repo vive en `~/proyectos/translate`. Se corre todo desde WSL (`wsl -d Ubuntu -- bash <script>`), no desde Git Bash de Windows (convierte rutas `/tmp`).
 
-- Rust: `. ~/.cargo/env` (1.99; el workspace exige `rust-version = 1.88`). Requiere `build-essential`.
+- Rust: `. ~/.cargo/env` (1.99; el workspace exige `rust-version = 1.95`). Requiere `build-essential`.
 - Node 22 en `~/.local/node/bin` (añadido a `~/.profile`). OpenSpec corre con el Node de Windows (`openspec ...` desde PowerShell en la ruta UNC).
 - Electron en WSL usa WSLg (`DISPLAY=:0`). Faltaban `libnss3`, `libnspr4` y `libasound2t64`; están extraídas sin root en `~/.local/electron-libs`, así que las pruebas llevan `LD_LIBRARY_PATH=$HOME/.local/electron-libs/usr/lib/x86_64-linux-gnu`. Con `sudo apt install libnss3 libasound2t64` ya no hace falta.
 - El `.node` es de Linux: sirve para el Electron de WSL, no para el de Windows. Decisión: desarrollar en WSL y validar en Windows con `docs/validation/windows-hito-2.md` (lista manual por hito).
