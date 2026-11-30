@@ -34,3 +34,4 @@
 - [x] 6.1 `cd app && pnpm run typecheck && pnpm test` y `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` en verde
 - [x] 6.2 E2E real con guardado activo (`smoke:e2e` ampliado): se crean `.txt` y `.srt` con la línea real reconocida y traducida y el `.srt` tiene formato válido; con el interruptor apagado no se crea nada (`TR_SMOKE=shell` y `transcript-no-write.test.ts`). Abrir el `.srt` en un reproductor queda en la lista manual (6.3)
 - [ ] 6.3 Añadir `docs/validation/windows-transcripcion.md` (lista manual en Windows: audio, texto, pausa, activar/desactivar en vivo, carpeta borrada, export sin transcripción) y la sección de privacidad del README; verificar ejecutándola en Windows
+  - Nota (2026-11-30): lista escrita (se añadió 1.7, «sin .srt», y el registro de ejecución) y sección «Privacidad» del README hecha. **Falta ejecutarla en Windows** y anotar el resultado en el registro de la lista.

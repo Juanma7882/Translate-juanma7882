@@ -13,6 +13,7 @@ Selecciona una región de la pantalla y `translate` la lee (OCR), la traduce y m
 ## Índice
 
 - [Características](#características)
+- [Privacidad](#privacidad)
 - [Motores](#motores)
 - [Arquitectura](#arquitectura)
 - [Instalación](#instalación)
@@ -46,6 +47,38 @@ Selecciona una región de la pantalla y `translate` la lee (OCR), la traduce y m
 | Traducción | pares Opus-MT del manifiesto (`en↔es`, `en↔fr`, `en↔de`, `en↔it`, `es↔fr`, …) |
 
 La lista vigente está en [crates/tr-models/models.json](crates/tr-models/models.json).
+
+## Privacidad
+
+Lo que se captura, se reconoce y se traduce se queda en la memoria de tu equipo. Esto es lo que toca el disco y lo que no:
+
+| Dato | Dónde vive |
+|---|---|
+| Capturas de pantalla y audio (sistema, aplicación o micrófono) | Solo en RAM, mientras se procesan. Nunca a disco ni a logs. |
+| Texto reconocido y traducciones | Solo en RAM (overlay, subtítulos y el historial de la ventana de Transcripción, acotado a 2000 líneas). Nunca a logs. |
+| Transcripción guardada | **Solo si la activas** (apagado por defecto), en la carpeta que eliges tú, como `.txt` y opcionalmente `.srt`. |
+| Modelos | En la carpeta de modelos, descargados de su origen con verificación SHA-256. |
+| Preferencias | En la carpeta de configuración de la aplicación. |
+
+Detalles del guardado de la transcripción ([ADR 0011](docs/adr/0011-guardar-transcripcion.md)):
+
+- Se activa en Ajustes > General o desde la bandeja, y solo con una carpeta válida elegida con el diálogo del sistema.
+- Mientras guarda, el overlay y la bandeja lo indican. Se puede apagar en cualquier momento, también a mitad de sesión.
+- Solo se escriben las líneas finales, nunca los parciales, y no se sobrescribe ningún archivo existente.
+- Si la escritura falla (carpeta borrada, disco lleno), avisa sin mostrar el contenido y deja de guardar; la traducción sigue.
+- Las preferencias de transcripción no se exportan ni se importan. «Restablecer» apaga el guardado.
+
+Otras garantías:
+
+- **Micrófono**: solo se abre al pulsar Iniciar en la ventana de Transcripción y se indica mientras está en uso. No hay escucha previa del micrófono.
+- **Red**: solo para descargar modelos. Después funciona sin conexión; los adaptadores de nube son opcionales y avisan antes de usarse.
+
+Cómo se comprueba en el código, para que no dependa de la buena voluntad:
+
+- Lints del workspace en `deny` para `print_stdout`, `print_stderr` y `dbg_macro` ([Cargo.toml](Cargo.toml)).
+- [clippy.toml](clippy.toml) prohíbe las APIs de escritura de archivos (`std::fs::write`, `File::create`, `OpenOptions::open`…) fuera de `tr-models`.
+- El test [no_content_leaks](crates/tr-core/tests/no_content_leaks.rs) revisa el código de producción de todos los crates (salvo `tr-models`) y falla si aparece una API de escritura a disco o de impresión. Además ejecuta el pipeline con un texto testigo y comprueba que no crea archivos y que ni el `Debug` de los datos ni los errores muestran el contenido.
+- En la app, [transcript-no-write.test.ts](app/src/main/transcript-no-write.test.ts) comprueba que con el guardado apagado no se crea ningún archivo y que solo `settings-store.ts`, `settings-ipc.ts` (exportar) y `transcript-writer.ts` escriben a disco.
 
 ## Motores
 

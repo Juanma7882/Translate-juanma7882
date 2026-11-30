@@ -23,6 +23,7 @@ bandeja real, notificaciones, audio real y abrir el `.srt` en un reproductor. Ma
 | 1.4 | Elegir una carpeta de solo lectura (p. ej. `C:\Windows`) | Mensaje junto al botón; la carpeta anterior se conserva |
 | 1.5 | Avanzado > Exportar… con el guardado activo y abrir el JSON | No contiene `transcript` ni la ruta |
 | 1.6 | Avanzado > Restablecer… | El guardado queda desactivado y la carpeta sigue elegida |
+| 1.7 | Desmarcar «También en .srt», activar el guardado, hacer una sesión corta y detener | En la carpeta aparece solo el `.txt` de la sesión, sin `.srt` (volver a marcarlo después) |
 
 ## 2. Sesión de audio
 
@@ -49,3 +50,9 @@ bandeja real, notificaciones, audio real y abrir el `.srt` en un reproductor. Ma
 | 4.3 | Con la sesión guardando, borrar la carpeta en el Explorador | Notificación «No se pudo guardar la transcripción… la traducción sigue» sin ruta ni texto; desaparece el indicador; la traducción sigue |
 | 4.4 | Detener e iniciar otra sesión (carpeta recreada) | Vuelve a guardar en archivos nuevos |
 | 4.5 | Con la carpeta abierta en el Explorador, comprobar `%APPDATA%\translate-app` y `%TEMP%` | Ningún texto reconocido ni traducido fuera de la carpeta elegida |
+
+## Registro de ejecución
+
+| Fecha | Equipo y versión de Windows | Commit | Resultado | Notas |
+|---|---|---|---|---|
+| | | | | |
