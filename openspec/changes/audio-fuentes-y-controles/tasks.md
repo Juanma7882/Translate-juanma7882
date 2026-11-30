@@ -13,7 +13,8 @@
 - [ ] 2.2 Windows: enumeración de aplicaciones con audio activo agrupadas por programa; test de la agrupación con datos simulados y prueba manual con Firefox, Chrome y Discord
 - [ ] 2.3 Windows: captura por proceso (process loopback, árbol de procesos) hacia el mismo `Chunker`; test de conversión de formato y de errores (versión no soportada, proceso inexistente) sin hilos huérfanos
 - [x] 2.4 Windows: aviso de fuente perdida al cerrarse la aplicación; verificado con una aplicación de prueba que se cierra
-- [ ] 2.5 Linux: enumerar *sink-inputs* y capturar uno con la caja `pulseaudio`; probar en WSLg, o declarar "no disponible" con motivo si el protocolo no lo permite
+- [x] 2.5 Linux: enumerar *sink-inputs* y capturar uno con la caja `pulseaudio`; probar en WSLg, o declarar "no disponible" con motivo si el protocolo no lo permite
+  - Disponible (`PulseSourceLister` + `direct_on_input`). Verificado en WSLg (2026-11-30, 3 ejecuciones) con `tests/audio_sources_linux.rs`, que ya no depende de que algo suene: crea dos aplicaciones propias (tono y silencio); las dos aparecen en la lista, el tono se captura (RMS > 0,1) y la captura de la silenciosa no lo recoge (< 0,01); la que se cierra sale de la lista; una inexistente da un error con su nombre.
 - [x] 2.6 macOS: tap por proceso si `cpal` lo expone; si no, "no disponible" con motivo; anotar en la lista de validación manual
 - [x] 2.7 `CpalLoopback` y `PulseLoopback` aceptan `AudioSource::System` sin cambio de comportamiento; los tests existentes de captura siguen pasando
 
