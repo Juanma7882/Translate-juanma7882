@@ -1,7 +1,7 @@
 # ci-release Specification
 
 ## Purpose
-TBD - created by archiving change hito-6-empaquetado. Update Purpose after archive.
+Comprobar cada push y pull request en Linux, Windows y macOS con la misma batería que se corre en local, y publicar los paquetes de cada plataforma en una release en borrador a partir de un tag, firmados solo cuando existen los secretos.
 
 ## Requirements
 

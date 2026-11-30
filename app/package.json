@@ -9,7 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
     "stage:native": "node ../scripts/stage-native.mjs",
     "pack:dir": "pnpm run build && pnpm run stage:native && electron-builder --dir --publish never",
     "dist": "pnpm run build && pnpm run stage:native && electron-builder --publish never",

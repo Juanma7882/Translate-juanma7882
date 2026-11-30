@@ -1,7 +1,7 @@
 # performance-budget Specification
 
 ## Purpose
-TBD - created by archiving change hito-5-rendimiento. Update Purpose after archive.
+Fijar presupuestos medibles de latencia (texto y audio), RAM pico y CPU en reposo, con sus valores y entorno documentados, y medirlos con herramientas que solo imprimen números y nunca vuelcan contenido.
 
 ## Requirements
 

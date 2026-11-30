@@ -1,7 +1,7 @@
 # app-packaging Specification
 
 ## Purpose
-TBD - created by archiving change hito-6-empaquetado. Update Purpose after archive.
+Empaquetar la app con electron-builder para win-x64, mac-arm64, mac-x64 y linux-x64 desde una sola configuración versionada, con el módulo nativo fuera del asar y resoluble en ejecución, y sin incluir modelos, capturas ni configuración del usuario.
 
 ## Requirements
 
