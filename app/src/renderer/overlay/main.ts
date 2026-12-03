@@ -15,6 +15,7 @@ const modeLabel = document.getElementById('mode')
 const savingLabel = document.getElementById('saving')
 const moveBar = document.getElementById('move-bar')
 const moveDone = document.getElementById('move-done')
+const moveHandle = document.getElementById('move-handle')
 
 let style: OverlayStyle = {
   opacity: 0.85,
@@ -99,6 +100,7 @@ function setMoving(active: boolean): void {
   moving = active
   box.classList.toggle('moving', active)
   moveBar.hidden = !active
+  if (moveHandle) moveHandle.hidden = !active
   clearTimeout(hideTimer)
   if (active) {
     box.hidden = false
@@ -119,6 +121,7 @@ function startDrag(event: PointerEvent): void {
   if (!moving || event.button !== 0 || !box) return
   if (event.target instanceof Element && event.target.closest('#move-done')) return
   last = { x: event.screenX, y: event.screenY }
+  moveHandle?.classList.add('pressed')
   try {
     box.setPointerCapture(event.pointerId)
   } catch {
@@ -136,6 +139,7 @@ function drag(event: PointerEvent): void {
 
 function endDrag(event: PointerEvent): void {
   last = null
+  moveHandle?.classList.remove('pressed')
   try {
     if (box?.hasPointerCapture(event.pointerId)) box.releasePointerCapture(event.pointerId)
   } catch {

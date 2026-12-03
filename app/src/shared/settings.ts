@@ -31,6 +31,11 @@ export interface OverlaySettings {
   placement: 'auto' | 'manual'
   x: number
   y: number
+  /**
+   * En posición manual, qué borde de la caja marca `y`: `top`, el superior (el texto crece hacia abajo);
+   * `bottom`, el inferior (crece hacia arriba, como los subtítulos al pie de la pantalla).
+   */
+  anchor: 'top' | 'bottom'
   /** Milisegundos sin traducciones nuevas antes de ocultar el texto (0 = no ocultar). */
   hideAfterMs: number
   /**
@@ -147,6 +152,7 @@ export function defaultSettings(): Settings {
       placement: 'auto',
       x: 0,
       y: 0,
+      anchor: 'top',
       hideAfterMs: 4000,
       keepWhileUnchanged: false,
       showOriginal: true,
@@ -378,6 +384,7 @@ export function parseSettings(raw: unknown): ParseResult {
       placement: reader.oneOf(overlaySource, 'placement', 'overlay.placement', d.placement, ['auto', 'manual']),
       x: reader.number(overlaySource, 'x', 'overlay.x', d.x, -100_000, 100_000, true),
       y: reader.number(overlaySource, 'y', 'overlay.y', d.y, -100_000, 100_000, true),
+      anchor: reader.oneOf(overlaySource, 'anchor', 'overlay.anchor', d.anchor, ['top', 'bottom']),
       hideAfterMs: reader.number(overlaySource, 'hideAfterMs', 'overlay.hideAfterMs', d.hideAfterMs, 0, 600_000, true),
       keepWhileUnchanged: reader.boolean(overlaySource, 'keepWhileUnchanged', 'overlay.keepWhileUnchanged', d.keepWhileUnchanged),
       showOriginal: reader.boolean(overlaySource, 'showOriginal', 'overlay.showOriginal', d.showOriginal),

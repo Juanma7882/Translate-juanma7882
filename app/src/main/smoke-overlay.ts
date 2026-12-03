@@ -358,6 +358,7 @@ export async function runOverlaySmoke(windows: WindowManager, settings: Settings
   expect(controller.moving, 'modo mover activo')
   await waitFor(async () => (await moveView()).visible && (await moveView()).bar, 'the move handle')
   expect((await moveView()).text === 'Aquí aparecerá la traducción', 'texto de ejemplo en el modo mover')
+  expect(await window.webContents.executeJavaScript(`!document.getElementById('move-handle').hidden && document.getElementById('move-handle').getBoundingClientRect().width > 0`), 'la cruz de mover se ve')
   const start = window.getBounds()
   await window.webContents.executeJavaScript('window.trOverlay.drag(40, 25)')
   await waitFor(() => window.getBounds().x === start.x + 40 && window.getBounds().y === start.y + 25, 'the window to follow the drag')
@@ -425,13 +426,13 @@ export async function runOverlaySmoke(windows: WindowManager, settings: Settings
     expect(!(await window.webContents.executeJavaScript(`document.body.classList.contains('anchor-bottom')`)), 'con una línea a la vista la caja sigue arriba')
     ok('una posición manual cerca del borde inferior se respeta mostrando menos líneas')
 
-    // Recuadro elegido al pie de la pantalla, donde no cabe ni una línea: la ventana se apoya en el
-    // borde inferior y la caja, pegada abajo, no sube por encima de lo necesario.
+    // Recuadro elegido al pie de la pantalla (ancla abajo): la ventana termina en el borde guardado y
+    // la caja, pegada abajo, crece hacia arriba.
     const prevHide = settings.get().overlay.hideAfterMs
-    settings.update({ overlay: { placement: 'manual', x: primary.workArea.x + 20, y: bottom - 20, hideAfterMs: 0 } })
+    settings.update({ overlay: { placement: 'manual', x: primary.workArea.x + 20, y: bottom - 8, anchor: 'bottom', hideAfterMs: 0 } })
     controller.show(text('Hello, world', HELLO, true))
     const foot = window.getBounds()
-    expect(foot.y + foot.height === bottom, `al pie: la ventana se apoya en el borde inferior: ${JSON.stringify(foot)} (fondo ${bottom})`)
+    expect(foot.y + foot.height === bottom - 8, `al pie: la ventana termina en el borde guardado: ${JSON.stringify(foot)} (borde ${bottom - 8})`)
     await waitFor(
       async () =>
         (await window.webContents.executeJavaScript(`(() => {
@@ -440,7 +441,15 @@ export async function runOverlaySmoke(windows: WindowManager, settings: Settings
         })()`)) as boolean,
       'the box to sit at the bottom edge',
     )
-    settings.update({ overlay: { placement: 'auto', maxLines: prevMaxLines, hideAfterMs: prevHide } })
+    // Moverlo con la caja pegada abajo conserva el ancla y guarda el borde inferior de la ventana.
+    await controller.beginMove()
+    controller.moveBy(0, -100)
+    await waitFor(() => window.getBounds().y === foot.y - 100, 'the anchored window to follow the drag')
+    controller.endMove()
+    const afterMove = settings.get().overlay
+    const movedBounds = window.getBounds()
+    expect(afterMove.anchor === 'bottom' && afterMove.y === movedBounds.y + movedBounds.height, `mover con ancla abajo guarda el borde inferior: ${JSON.stringify(afterMove)} vs ${JSON.stringify(movedBounds)}`)
+    settings.update({ overlay: { placement: 'auto', anchor: 'top', maxLines: prevMaxLines, hideAfterMs: prevHide } })
     await waitFor(async () => !(await window.webContents.executeJavaScript(`document.body.classList.contains('anchor-bottom')`)), 'the box to go back to the top')
     controller.clear()
     ok('subtítulos elegidos al pie de la pantalla: la caja queda pegada al borde inferior')

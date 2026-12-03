@@ -15,6 +15,7 @@ import type { AppState, AudioSourceChoice, Notice, OverlayText, SessionPhase } f
 import { initialActive, needsRegion, nextMode } from '../shared/mode.ts'
 import type { Mode } from '../shared/mode.ts'
 import { overlayHeight, trackPlan } from '../shared/overlay-layout.ts'
+import { boxAt } from '../shared/overlay-placement.ts'
 import type { AudioSourceRequest, EngineEvent } from '../shared/protocol.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { EngineHost } from './engine-host.ts'
@@ -162,11 +163,14 @@ export class AppController extends EventEmitter<ControllerEvents> {
     return this.start(region)
   }
 
-  /** Recuadro actual de los subtítulos en el escritorio, si tienen posición manual (el alto es el de las líneas configuradas). */
-  private overlayRect(): { x: number; y: number; width: number; height: number } | null {
+  /**
+   * Recuadro actual de los subtítulos en el escritorio, si tienen posición manual: el de una línea,
+   * donde empieza el texto (pegado al borde guardado; el texto más largo crece desde ahí).
+   */
+  private overlayRect(): DipRect | null {
     const { overlay, targets } = this.deps.settings.get()
     if (overlay.placement !== 'manual') return null
-    return { x: overlay.x, y: overlay.y, width: overlay.width, height: overlayHeight(overlay.fontSize, overlay.maxLines, trackPlan(targets, overlay.showOriginal)) }
+    return boxAt(overlay.x, overlay.y, overlay.width, overlayHeight(overlay.fontSize, 1, trackPlan(targets, overlay.showOriginal)), overlay.anchor)
   }
 
   /** Abre el selector de subtítulos y guarda el recuadro elegido como posición manual. */
@@ -174,7 +178,7 @@ export class AppController extends EventEmitter<ControllerEvents> {
     const position = await this.deps.overlayPicker(region, this.overlayRect()).pick()
     if (!position) return false
     const width = Math.max(200, Math.min(3000, position.width))
-    const saved = this.deps.settings.update({ overlay: { placement: 'manual', x: position.x, y: position.y, width } })
+    const saved = this.deps.settings.update({ overlay: { placement: 'manual', x: position.x, y: position.y, width, anchor: position.anchor } })
     if (!saved.ok) {
       this.emit('notice', { level: 'error', message: 'No se pudo guardar dónde aparecen los subtítulos' })
       return false

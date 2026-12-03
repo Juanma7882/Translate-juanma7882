@@ -3,7 +3,28 @@ import { describe, test } from 'node:test'
 
 import { toDesktopDip } from './geometry.ts'
 import type { DisplayInfo } from './geometry.ts'
-import { DEFAULT_GAP, fitManualRect, placeOutside } from './overlay-placement.ts'
+import { anchorFor, anchorY, boxAt, DEFAULT_GAP, fitManualRect, placeOutside } from './overlay-placement.ts'
+
+describe('ancla de los subtítulos', () => {
+  const screen = { x: 0, y: 0, width: 1280, height: 712 }
+
+  test('un recuadro al pie de la pantalla se ancla abajo y guarda su borde inferior', () => {
+    const foot = { x: 190, y: 670, width: 870, height: 37 }
+    assert.equal(anchorFor(foot, screen), 'bottom')
+    assert.equal(anchorY(foot, 'bottom'), 707)
+  })
+
+  test('un recuadro en la mitad de arriba se ancla arriba y guarda su borde superior', () => {
+    const top = { x: 120, y: 90, width: 300, height: 60 }
+    assert.equal(anchorFor(top, screen), 'top')
+    assert.equal(anchorY(top, 'top'), 90)
+  })
+
+  test('con ancla abajo la caja termina en la y guardada; con ancla arriba empieza en ella', () => {
+    assert.deepEqual(boxAt(10, 700, 300, 80, 'bottom'), { x: 10, y: 620, width: 300, height: 80 })
+    assert.deepEqual(boxAt(10, 90, 300, 80, 'top'), { x: 10, y: 90, width: 300, height: 80 })
+  })
+})
 
 describe('fitManualRect', () => {
   // Monitor principal de 1920×1080 al 150 % (1280×720 DIP) y otro a la derecha, algo más abajo.

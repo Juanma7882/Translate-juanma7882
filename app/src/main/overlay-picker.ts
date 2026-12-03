@@ -8,15 +8,19 @@ import { monitorIndex, toDipRect } from '../shared/geometry.ts'
 import type { DisplayInfo } from '../shared/geometry.ts'
 import { Channel } from '../shared/ipc.ts'
 import type { DipRect, SelectorInit } from '../shared/ipc.ts'
-import { fitManualRect } from '../shared/overlay-placement.ts'
+import { anchorFor, anchorY, fitManualRect } from '../shared/overlay-placement.ts'
+import type { Anchor } from '../shared/overlay-placement.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { WindowManager } from './windows.ts'
 
 /** Recuadro de los subtítulos en el escritorio (DIP). */
 export interface OverlayPosition {
   x: number
+  /** Borde superior o inferior del recuadro, según `anchor`. */
   y: number
   width: number
+  /** En la mitad inferior de la pantalla, los subtítulos se apoyan en el borde de abajo del recuadro. */
+  anchor: Anchor
 }
 
 export interface DisplaySource {
@@ -128,7 +132,9 @@ export class OverlayPicker {
 
       const onConfirm = (event: IpcMainEvent, rect: DipRect): void => {
         if (!fromThisWindow(event)) return
-        finish({ x: Math.round(display.bounds.x + rect.x), y: Math.round(display.bounds.y + rect.y), width: Math.round(rect.width) })
+        const desktop = { x: display.bounds.x + rect.x, y: display.bounds.y + rect.y, width: rect.width, height: rect.height }
+        const anchor = anchorFor(desktop, display.bounds)
+        finish({ x: Math.round(desktop.x), y: Math.round(anchorY(desktop, anchor)), width: Math.round(rect.width), anchor })
       }
       const onCancel = (event: IpcMainEvent): void => {
         if (fromThisWindow(event)) finish(null)

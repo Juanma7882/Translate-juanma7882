@@ -80,6 +80,27 @@ export function fitManualRect<T extends { workArea: DipRect }>(rect: DipRect, di
   }
 }
 
+/** Qué borde de la caja de subtítulos marca la `y` guardada de una posición manual. */
+export type Anchor = 'top' | 'bottom'
+
+/**
+ * Ancla de un recuadro elegido para los subtítulos: en la mitad inferior de la pantalla, el borde de
+ * abajo (el texto crece hacia arriba, como un subtítulo); en la superior, el de arriba.
+ */
+export function anchorFor(rect: DipRect, area: DipRect): Anchor {
+  return rect.y + rect.height / 2 > area.y + area.height / 2 ? 'bottom' : 'top'
+}
+
+/** La `y` que se guarda para `rect` con `anchor`: su borde superior o el inferior. */
+export function anchorY(rect: DipRect, anchor: Anchor): number {
+  return anchor === 'bottom' ? rect.y + rect.height : rect.y
+}
+
+/** Recuadro de una caja de `height` cuya posición guardada es (`x`, `y`) con `anchor`. */
+export function boxAt(x: number, y: number, width: number, height: number, anchor: Anchor): DipRect {
+  return { x, y: anchor === 'bottom' ? y - height : y, width, height }
+}
+
 /** Visible mínimo (en DIP) de un overlay arrastrado: siempre queda un trozo al alcance del ratón. */
 export const MIN_VISIBLE = 48
 

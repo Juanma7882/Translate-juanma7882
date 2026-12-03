@@ -12,7 +12,7 @@ import { toDesktopDip } from '../shared/geometry.ts'
 import type { DipRect, OverlayMode, OverlayStyle, OverlayText } from '../shared/ipc.ts'
 import { Channel } from '../shared/ipc.ts'
 import { effectiveHideAfterMs, linesPerTrack, linesToFit, overlayHeight, trackPlan } from '../shared/overlay-layout.ts'
-import { clampToAreas, fitManualRect, placeOutside } from '../shared/overlay-placement.ts'
+import { anchorY, boxAt, clampToAreas, fitManualRect, placeOutside } from '../shared/overlay-placement.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { DisplaySource } from './region-picker.ts'
 import type { SettingsStore } from './settings-store.ts'
@@ -162,10 +162,12 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     const bounds = window.getBounds()
     const from = this.dragAt ?? { x: bounds.x, y: bounds.y }
     const areas = this.displays.all().map((d) => d.workArea)
-    // Por abajo puede bajar mientras quepa una línea: al soltarlo se ajustan las líneas, no la posición.
+    // Por abajo puede bajar mientras quepa una línea (al soltarlo se ajustan las líneas, no la
+    // posición); con la caja pegada abajo, hasta que la ventana toque el borde inferior.
     const { overlay, targets } = this.settings.get()
     const oneLine = overlayHeight(overlay.fontSize, 1, trackPlan(targets, overlay.showOriginal))
-    const next = clampToAreas({ x: from.x + dx, y: from.y + dy, width: bounds.width, height: bounds.height }, areas, undefined, oneLine)
+    const minBottom = this.anchorBottom ? bounds.height : oneLine
+    const next = clampToAreas({ x: from.x + dx, y: from.y + dy, width: bounds.width, height: bounds.height }, areas, undefined, minBottom)
     this.dragAt = next
     window.setBounds({ ...bounds, x: Math.round(next.x), y: Math.round(next.y) })
   }
@@ -187,11 +189,13 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
       // al menos una línea a la vista; así lo guardado y lo que se ve coinciden.
       const { overlay, targets } = this.settings.get()
       const oneLine = overlayHeight(overlay.fontSize, 1, trackPlan(targets, overlay.showOriginal))
-      const width = window?.getBounds().width ?? overlay.width
-      const fitted = fitManualRect({ x: Math.round(moved.x), y: Math.round(moved.y), width, height: oneLine }, this.displays.all())?.rect
-      const x = Math.round(fitted?.x ?? moved.x)
-      const y = Math.round(fitted?.y ?? moved.y)
-      this.settings.update({ overlay: { placement: 'manual', x, y } })
+      // Con la caja pegada abajo se guarda su borde inferior (el de la ventana), y el ancla se conserva.
+      const bounds = window?.getBounds()
+      const width = bounds?.width ?? overlay.width
+      const anchor = this.anchorBottom ? 'bottom' : 'top'
+      const box = boxAt(moved.x, anchorY({ x: moved.x, y: moved.y, width, height: bounds?.height ?? oneLine }, anchor), width, oneLine, anchor)
+      const fitted = fitManualRect({ ...box, x: Math.round(box.x), y: Math.round(box.y) }, this.displays.all())?.rect ?? box
+      this.settings.update({ overlay: { placement: 'manual', x: Math.round(fitted.x), y: Math.round(anchorY(fitted, anchor)), anchor } })
     }
   }
 
@@ -246,20 +250,20 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     let width = Math.min(overlay.width, work.width)
     // Posición manual: dentro de la pantalla aunque se guardara cerca del borde (o en un monitor que ya
     // no está), pero solo hace falta que quepa una línea; debajo, las que entren (ver `manualRoom`).
+    // Con ancla abajo, `y` es el borde inferior de la caja: la ventana termina ahí y el texto, pegado
+    // abajo, crece hacia arriba (subtítulos al pie de la pantalla).
     let manual: DipRect | null = null
     this.manualRoom = null
     let anchorBottom = false
     if (overlay.placement === 'manual') {
       const oneLine = overlayHeight(overlay.fontSize, 1, plan)
-      const fitted = fitManualRect({ x: overlay.x, y: overlay.y, width, height: oneLine }, all)
+      const fitted = fitManualRect(boxAt(overlay.x, overlay.y, width, oneLine, overlay.anchor), all)
       if (fitted) {
         work = fitted.display.workArea
         manual = fitted.rect
         width = manual.width
-        // Se eligió más abajo de lo que cabe una línea (p. ej. un recuadro al pie de la pantalla): la
-        // ventana se apoya en el borde inferior y el texto, pegado abajo, crece hacia arriba.
-        anchorBottom = fitted.rect.y < overlay.y
-        if (!anchorBottom) this.manualRoom = work.y + work.height - manual.y
+        anchorBottom = overlay.anchor === 'bottom'
+        this.manualRoom = anchorBottom ? manual.y + manual.height - work.y : work.y + work.height - manual.y
       }
     }
     this.workHeight = work.height
@@ -275,7 +279,7 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
 
     if (manual) {
       x = manual.x
-      y = anchorBottom ? work.y + work.height - height : manual.y
+      y = anchorBottom ? manual.y + manual.height - height : manual.y
       if (desktop) overlaps = intersects({ x, y, width, height }, desktop.rect)
     } else if (desktop) {
       ;({ x, y, overlaps } = placeOutside(desktop.rect, work, { width, height }))
