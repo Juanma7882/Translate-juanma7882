@@ -105,7 +105,7 @@ El overlay SHALL limitar la traducción visible al número de líneas configurad
 - **THEN** se muestra una línea truncada con puntos suspensivos
 
 ### Requirement: Posición manual arrastrable
-El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimiento temporal, en el que SHALL mostrar una cruz que, mantenida pulsada, permite arrastrarlo; SHALL guardar la posición y volver a ser atravesable por el ratón y sin foco al terminar. La posición manual SHALL guardar qué borde de la caja es la referencia: el superior (el texto crece hacia abajo) o el inferior (crece hacia arriba); un recuadro elegido en la mitad inferior de la pantalla SHALL usar el inferior, y mover el overlay SHALL conservar la referencia. La posición SHALL respetarse mientras quepa al menos una línea: si no caben todas las líneas configuradas, el overlay SHALL mostrar menos (sin bajar de una) en vez de moverse, y el ajuste guardado no se modifica. Al soltarlo, la posición guardada SHALL ser la que se muestra (entera en un monitor).
+El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimiento temporal, en el que SHALL mostrar una cruz que, mantenida pulsada, permite arrastrarlo; SHALL guardar la posición y volver a ser atravesable por el ratón y sin foco al terminar. La posición manual SHALL guardar qué borde de la caja es la referencia: el superior (el texto crece hacia abajo) o el inferior (crece hacia arriba); un recuadro elegido en la mitad inferior de la pantalla SHALL usar el inferior, y mover el overlay SHALL conservar la referencia. El alto del recuadro elegido SHALL guardarse tal como se dibujó, aunque sea menor que una línea, y SHALL usarse para marcarlo en el selector y en «Ver posición». La posición SHALL respetarse mientras quepa al menos una línea: si no caben todas las líneas configuradas, el overlay SHALL mostrar menos (sin bajar de una) en vez de moverse, y el ajuste guardado no se modifica. Al soltarlo, la posición guardada SHALL ser la que se muestra (entera en un monitor).
 
 #### Scenario: Mover el overlay
 - **WHEN** el usuario activa "Mover overlay", mantiene pulsada la cruz y arrastra
@@ -117,7 +117,11 @@ El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimi
 
 #### Scenario: Subtítulos al pie de la pantalla
 - **WHEN** el usuario elige para los subtítulos un recuadro en la parte de abajo de la pantalla, aunque sea más bajo que una línea
-- **THEN** el texto aparece pegado al borde inferior del recuadro, creciendo hacia arriba, y al volver a abrir el selector o «Ver posición» el recuadro se muestra en ese mismo sitio
+- **THEN** el texto aparece pegado al borde inferior del recuadro, creciendo hacia arriba, y al volver a abrir el selector o «Ver posición» el recuadro se muestra en ese mismo sitio y con el alto que se dibujó
+
+#### Scenario: Recuadro más bajo que una línea
+- **WHEN** el usuario dibuja un recuadro de subtítulos más bajo que lo que ocupa una línea de texto
+- **THEN** el recuadro se guarda con el alto dibujado y así se marca al mostrarlo; el texto ocupa solo lo que necesita desde el borde de referencia
 
 #### Scenario: Mover subtítulos anclados abajo
 - **WHEN** los subtítulos están anclados abajo y el usuario los mueve con la cruz

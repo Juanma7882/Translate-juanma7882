@@ -36,6 +36,11 @@ export interface OverlaySettings {
    * `bottom`, el inferior (crece hacia arriba, como los subtítulos al pie de la pantalla).
    */
   anchor: 'top' | 'bottom'
+  /**
+   * Alto del recuadro elegido para los subtítulos (0 = sin elegir). Solo marca el recuadro en el
+   * selector y en «Ver posición»: el texto ocupa lo que necesita desde el borde de `anchor`.
+   */
+  height: number
   /** Milisegundos sin traducciones nuevas antes de ocultar el texto (0 = no ocultar). */
   hideAfterMs: number
   /**
@@ -153,6 +158,7 @@ export function defaultSettings(): Settings {
       x: 0,
       y: 0,
       anchor: 'top',
+      height: 0,
       hideAfterMs: 4000,
       keepWhileUnchanged: false,
       showOriginal: true,
@@ -385,6 +391,7 @@ export function parseSettings(raw: unknown): ParseResult {
       x: reader.number(overlaySource, 'x', 'overlay.x', d.x, -100_000, 100_000, true),
       y: reader.number(overlaySource, 'y', 'overlay.y', d.y, -100_000, 100_000, true),
       anchor: reader.oneOf(overlaySource, 'anchor', 'overlay.anchor', d.anchor, ['top', 'bottom']),
+      height: reader.number(overlaySource, 'height', 'overlay.height', d.height, 0, 10_000, true),
       hideAfterMs: reader.number(overlaySource, 'hideAfterMs', 'overlay.hideAfterMs', d.hideAfterMs, 0, 600_000, true),
       keepWhileUnchanged: reader.boolean(overlaySource, 'keepWhileUnchanged', 'overlay.keepWhileUnchanged', d.keepWhileUnchanged),
       showOriginal: reader.boolean(overlaySource, 'showOriginal', 'overlay.showOriginal', d.showOriginal),

@@ -19,6 +19,8 @@ export interface OverlayPosition {
   /** Borde superior o inferior del recuadro, según `anchor`. */
   y: number
   width: number
+  /** Alto del recuadro dibujado (para volver a marcarlo tal cual). */
+  height: number
   /** En la mitad inferior de la pantalla, los subtítulos se apoyan en el borde de abajo del recuadro. */
   anchor: Anchor
 }
@@ -134,7 +136,7 @@ export class OverlayPicker {
         if (!fromThisWindow(event)) return
         const desktop = { x: display.bounds.x + rect.x, y: display.bounds.y + rect.y, width: rect.width, height: rect.height }
         const anchor = anchorFor(desktop, display.bounds)
-        finish({ x: Math.round(desktop.x), y: Math.round(anchorY(desktop, anchor)), width: Math.round(rect.width), anchor })
+        finish({ x: Math.round(desktop.x), y: Math.round(anchorY(desktop, anchor)), width: Math.round(rect.width), height: Math.round(rect.height), anchor })
       }
       const onCancel = (event: IpcMainEvent): void => {
         if (fromThisWindow(event)) finish(null)
