@@ -18,6 +18,13 @@ body {
   user-select: none;
 }
 
+/* Subtítulos al pie de la pantalla: la caja se apoya en el borde inferior y crece hacia arriba. */
+body.anchor-bottom {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
 #box {
   position: relative;
   box-sizing: border-box;

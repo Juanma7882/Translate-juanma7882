@@ -49,6 +49,8 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
    * lo dejó el usuario (p. ej. justo debajo de una región baja). `null` en posición automática.
    */
   private manualRoom: number | null = null
+  /** La caja va pegada al borde inferior de la ventana (ver `OverlayStyle.anchorBottom`). */
+  private anchorBottom = false
   private sentLines = -1
   private overlapping = false
   private moveMode = false
@@ -224,6 +226,7 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
       textColor,
       backgroundColor,
       maxLines: lines,
+      anchorBottom: this.anchorBottom,
     }
     this.window?.webContents.send(Channel.overlayStyle, style)
   }
@@ -245,6 +248,7 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     // no está), pero solo hace falta que quepa una línea; debajo, las que entren (ver `manualRoom`).
     let manual: DipRect | null = null
     this.manualRoom = null
+    let anchorBottom = false
     if (overlay.placement === 'manual') {
       const oneLine = overlayHeight(overlay.fontSize, 1, plan)
       const fitted = fitManualRect({ x: overlay.x, y: overlay.y, width, height: oneLine }, all)
@@ -252,19 +256,26 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
         work = fitted.display.workArea
         manual = fitted.rect
         width = manual.width
-        this.manualRoom = work.y + work.height - manual.y
+        // Se eligió más abajo de lo que cabe una línea (p. ej. un recuadro al pie de la pantalla): la
+        // ventana se apoya en el borde inferior y el texto, pegado abajo, crece hacia arriba.
+        anchorBottom = fitted.rect.y < overlay.y
+        if (!anchorBottom) this.manualRoom = work.y + work.height - manual.y
       }
     }
     this.workHeight = work.height
     const lines = this.effectiveLines(work.height)
     const height = Math.min(overlayHeight(overlay.fontSize, lines, plan), work.height)
-    if (lines !== this.sentLines) this.applyStyle()
+    if (lines !== this.sentLines || anchorBottom !== this.anchorBottom) {
+      this.anchorBottom = anchorBottom
+      this.applyStyle()
+    }
     let x: number
     let y: number
     let overlaps = false
 
     if (manual) {
-      ;({ x, y } = manual)
+      x = manual.x
+      y = anchorBottom ? work.y + work.height - height : manual.y
       if (desktop) overlaps = intersects({ x, y, width, height }, desktop.rect)
     } else if (desktop) {
       ;({ x, y, overlaps } = placeOutside(desktop.rect, work, { width, height }))

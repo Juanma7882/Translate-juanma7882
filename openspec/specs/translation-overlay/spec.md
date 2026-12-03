@@ -105,7 +105,7 @@ El overlay SHALL limitar la traducción visible al número de líneas configurad
 - **THEN** se muestra una línea truncada con puntos suspensivos
 
 ### Requirement: Posición manual arrastrable
-El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimiento temporal, guardando la posición, y SHALL volver a ser atravesable por el ratón y sin foco al terminar. La posición manual SHALL respetarse mientras quepa al menos una línea en la pantalla: si debajo de ella no caben todas las líneas configuradas, el overlay SHALL mostrar menos (sin bajar de una) en vez de moverse, y el ajuste guardado no se modifica. Al soltarlo, la posición guardada SHALL ser la que se muestra (entera en un monitor).
+El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimiento temporal, guardando la posición, y SHALL volver a ser atravesable por el ratón y sin foco al terminar. La posición manual SHALL respetarse mientras quepa al menos una línea en la pantalla: si debajo de ella no caben todas las líneas configuradas, el overlay SHALL mostrar menos (sin bajar de una) en vez de moverse, y el ajuste guardado no se modifica. Al soltarlo, la posición guardada SHALL ser la que se muestra (entera en un monitor). Si la posición elegida está tan abajo que no cabe ni una línea, el overlay SHALL apoyarse en el borde inferior de la pantalla con el texto pegado abajo, creciendo hacia arriba.
 
 #### Scenario: Mover el overlay
 - **WHEN** el usuario activa "Mover overlay" y arrastra el asa
@@ -114,6 +114,10 @@ El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimi
 #### Scenario: Justo debajo de una región baja
 - **WHEN** la región está en la parte baja de la pantalla y el usuario suelta el overlay justo debajo de ella, donde no caben todas las líneas
 - **THEN** el overlay se queda donde lo soltó, dentro de la pantalla, mostrando menos líneas, y no tapa la región
+
+#### Scenario: Subtítulos al pie de la pantalla
+- **WHEN** el usuario elige para los subtítulos un recuadro pegado al borde inferior, donde no cabe ni una línea
+- **THEN** el overlay se apoya en el borde inferior y el texto aparece abajo de todo, creciendo hacia arriba
 
 #### Scenario: Soltado entre dos monitores
 - **WHEN** el usuario suelta el overlay a caballo entre dos monitores

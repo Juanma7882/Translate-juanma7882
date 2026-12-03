@@ -422,8 +422,28 @@ export async function runOverlaySmoke(windows: WindowManager, settings: Settings
     const low = window.getBounds()
     expect(low.y === lowY, `la posición manual baja se respeta: ${JSON.stringify(low)} (y pedida ${lowY})`)
     expect(low.y + low.height <= bottom, `y el overlay cabe en pantalla: ${JSON.stringify(low)} (fondo ${bottom})`)
-    settings.update({ overlay: { placement: 'auto', maxLines: prevMaxLines } })
+    expect(!(await window.webContents.executeJavaScript(`document.body.classList.contains('anchor-bottom')`)), 'con una línea a la vista la caja sigue arriba')
     ok('una posición manual cerca del borde inferior se respeta mostrando menos líneas')
+
+    // Recuadro elegido al pie de la pantalla, donde no cabe ni una línea: la ventana se apoya en el
+    // borde inferior y la caja, pegada abajo, no sube por encima de lo necesario.
+    const prevHide = settings.get().overlay.hideAfterMs
+    settings.update({ overlay: { placement: 'manual', x: primary.workArea.x + 20, y: bottom - 20, hideAfterMs: 0 } })
+    controller.show(text('Hello, world', HELLO, true))
+    const foot = window.getBounds()
+    expect(foot.y + foot.height === bottom, `al pie: la ventana se apoya en el borde inferior: ${JSON.stringify(foot)} (fondo ${bottom})`)
+    await waitFor(
+      async () =>
+        (await window.webContents.executeJavaScript(`(() => {
+          const box = document.getElementById('box')
+          return document.body.classList.contains('anchor-bottom') && !box.hidden && Math.abs(box.getBoundingClientRect().bottom - window.innerHeight) <= 1
+        })()`)) as boolean,
+      'the box to sit at the bottom edge',
+    )
+    settings.update({ overlay: { placement: 'auto', maxLines: prevMaxLines, hideAfterMs: prevHide } })
+    await waitFor(async () => !(await window.webContents.executeJavaScript(`document.body.classList.contains('anchor-bottom')`)), 'the box to go back to the top')
+    controller.clear()
+    ok('subtítulos elegidos al pie de la pantalla: la caja queda pegada al borde inferior')
   }
 
   // Nada de lo mostrado se escribe a disco: se busca el texto en la carpeta de datos de la aplicación.

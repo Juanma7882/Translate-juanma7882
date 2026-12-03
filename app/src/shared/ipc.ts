@@ -135,6 +135,11 @@ export interface OverlayStyle {
   textColor: string
   backgroundColor: string
   maxLines: number
+  /**
+   * La caja va pegada al borde inferior de la ventana y crece hacia arriba (subtítulos elegidos al pie
+   * de la pantalla, donde no cabe la ventana entera); si no, arriba y crece hacia abajo.
+   */
+  anchorBottom: boolean
 }
 
 export interface OverlayApi {

@@ -25,6 +25,7 @@ let style: OverlayStyle = {
   textColor: '#ffffff',
   backgroundColor: '#0c0c10',
   maxLines: 2,
+  anchorBottom: false,
 }
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let moving = false
@@ -88,6 +89,7 @@ function applyStyle(next: OverlayStyle): void {
   style = next
   const root = document.documentElement.style
   for (const [name, value] of Object.entries(cssVariables(next))) root.setProperty(name, value)
+  document.body.classList.toggle('anchor-bottom', next.anchorBottom)
 }
 
 // ---------------------------------------------------------------------------- modo "mover"

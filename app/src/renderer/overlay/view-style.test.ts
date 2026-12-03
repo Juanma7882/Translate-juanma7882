@@ -13,6 +13,7 @@ const style: OverlayStyle = {
   textColor: '#ffee00',
   backgroundColor: '#102030',
   maxLines: 3,
+  anchorBottom: false,
 }
 
 describe('cssVariables', () => {
