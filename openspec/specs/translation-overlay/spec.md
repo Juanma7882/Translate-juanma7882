@@ -105,11 +105,19 @@ El overlay SHALL limitar la traducción visible al número de líneas configurad
 - **THEN** se muestra una línea truncada con puntos suspensivos
 
 ### Requirement: Posición manual arrastrable
-El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimiento temporal, guardando la posición, y SHALL volver a ser atravesable por el ratón y sin foco al terminar.
+El overlay SHALL poder colocarse manualmente arrastrándolo en un modo de movimiento temporal, guardando la posición, y SHALL volver a ser atravesable por el ratón y sin foco al terminar. La posición manual SHALL respetarse mientras quepa al menos una línea en la pantalla: si debajo de ella no caben todas las líneas configuradas, el overlay SHALL mostrar menos (sin bajar de una) en vez de moverse, y el ajuste guardado no se modifica. Al soltarlo, la posición guardada SHALL ser la que se muestra (entera en un monitor).
 
 #### Scenario: Mover el overlay
 - **WHEN** el usuario activa "Mover overlay" y arrastra el asa
 - **THEN** la posición se guarda como manual y el overlay vuelve a ignorar el ratón al terminar
+
+#### Scenario: Justo debajo de una región baja
+- **WHEN** la región está en la parte baja de la pantalla y el usuario suelta el overlay justo debajo de ella, donde no caben todas las líneas
+- **THEN** el overlay se queda donde lo soltó, dentro de la pantalla, mostrando menos líneas, y no tapa la región
+
+#### Scenario: Soltado entre dos monitores
+- **WHEN** el usuario suelta el overlay a caballo entre dos monitores
+- **THEN** el overlay queda entero en uno de ellos y la posición guardada coincide con la que se ve
 
 ### Requirement: Límite de líneas por subtítulo
 El límite de líneas configurado SHALL aplicarse a cada subtítulo por separado, y la altura de la ventana SHALL ajustarse al total de líneas mostradas. Si con dos subtítulos el total de líneas no cabe en el alto disponible de la pantalla, el overlay SHALL reducir automáticamente las líneas de cada subtítulo, sin bajar de una, de modo que ambos subtítulos permanezcan visibles dentro de la pantalla; el ajuste guardado por el usuario no se modifica.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { effectiveHideAfterMs, linesPerTrack, overlayHeight, trackPlan } from './overlay-layout.ts'
+import { effectiveHideAfterMs, linesPerTrack, linesToFit, overlayHeight, trackPlan } from './overlay-layout.ts'
 
 describe('trackPlan', () => {
   test('sin destinos el original es el único subtítulo y es principal', () => {
@@ -55,6 +55,25 @@ describe('linesPerTrack', () => {
       assert.ok(lines >= last, `${height}: ${lines} < ${last}`)
       last = lines
     }
+  })
+})
+
+describe('linesToFit', () => {
+  const plan = trackPlan(['es'], true)
+
+  test('con espacio de sobra mantiene las líneas pedidas', () => {
+    assert.equal(linesToFit(28, 4, plan, 1000), 4)
+  })
+
+  test('debajo de una región baja (poco espacio) muestra menos líneas y cabe', () => {
+    const room = overlayHeight(28, 2, plan) + 1
+    const lines = linesToFit(28, 6, plan, room)
+    assert.equal(lines, 2)
+    assert.ok(overlayHeight(28, lines, plan) <= room)
+  })
+
+  test('nunca baja de una línea', () => {
+    assert.equal(linesToFit(28, 6, plan, 10), 1)
   })
 })
 

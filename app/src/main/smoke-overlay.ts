@@ -409,6 +409,23 @@ export async function runOverlaySmoke(windows: WindowManager, settings: Settings
   expect(!controller.overlapsRegion, 'volver a la posición automática quita el aviso')
   ok('una posición manual sobre la región se advierte')
 
+  // Posición manual cerca del borde de abajo (p. ej. justo debajo de una región baja): se queda donde
+  // la dejó el usuario y muestra menos líneas, en vez de subir y tapar la región.
+  {
+    const prevMaxLines = settings.get().overlay.maxLines
+    settings.update({ overlay: { maxLines: 6 } })
+    const { overlay: o, targets } = settings.get()
+    const plan = trackPlan(targets, o.showOriginal)
+    const bottom = primary.workArea.y + primary.workArea.height
+    const lowY = Math.round(bottom - overlayHeight(o.fontSize, 1, plan) - 10)
+    settings.update({ overlay: { placement: 'manual', x: primary.workArea.x + 20, y: lowY } })
+    const low = window.getBounds()
+    expect(low.y === lowY, `la posición manual baja se respeta: ${JSON.stringify(low)} (y pedida ${lowY})`)
+    expect(low.y + low.height <= bottom, `y el overlay cabe en pantalla: ${JSON.stringify(low)} (fondo ${bottom})`)
+    settings.update({ overlay: { placement: 'auto', maxLines: prevMaxLines } })
+    ok('una posición manual cerca del borde inferior se respeta mostrando menos líneas')
+  }
+
   // Nada de lo mostrado se escribe a disco: se busca el texto en la carpeta de datos de la aplicación.
   const needles = [HELLO, MORNING, NIGHT, `negrita ${MARK}`]
   const dirs = [app.getPath('userData'), app.getPath('temp')].filter((p, i, a) => a.indexOf(p) === i)

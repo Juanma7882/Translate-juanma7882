@@ -11,7 +11,7 @@ import type { BrowserWindow } from 'electron'
 import { toDesktopDip } from '../shared/geometry.ts'
 import type { DipRect, OverlayMode, OverlayStyle, OverlayText } from '../shared/ipc.ts'
 import { Channel } from '../shared/ipc.ts'
-import { effectiveHideAfterMs, linesPerTrack, overlayHeight, trackPlan } from '../shared/overlay-layout.ts'
+import { effectiveHideAfterMs, linesPerTrack, linesToFit, overlayHeight, trackPlan } from '../shared/overlay-layout.ts'
 import { clampToAreas, fitManualRect, placeOutside } from '../shared/overlay-placement.ts'
 import type { SavedRegion } from '../shared/settings.ts'
 import type { DisplaySource } from './region-picker.ts'
@@ -43,6 +43,12 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
   private region: SavedRegion | null = null
   /** Alto útil de la pantalla del overlay (para reducir las líneas si dos subtítulos no caben) y líneas enviadas al renderer. */
   private workHeight: number | null = null
+  /**
+   * En posición manual, alto disponible desde el borde superior del overlay hasta el final de la
+   * pantalla: si no caben todas las líneas se muestran menos, en vez de mover el overlay de donde
+   * lo dejó el usuario (p. ej. justo debajo de una región baja). `null` en posición automática.
+   */
+  private manualRoom: number | null = null
   private sentLines = -1
   private overlapping = false
   private moveMode = false
@@ -154,7 +160,10 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     const bounds = window.getBounds()
     const from = this.dragAt ?? { x: bounds.x, y: bounds.y }
     const areas = this.displays.all().map((d) => d.workArea)
-    const next = clampToAreas({ x: from.x + dx, y: from.y + dy, width: bounds.width, height: bounds.height }, areas)
+    // Por abajo puede bajar mientras quepa una línea: al soltarlo se ajustan las líneas, no la posición.
+    const { overlay, targets } = this.settings.get()
+    const oneLine = overlayHeight(overlay.fontSize, 1, trackPlan(targets, overlay.showOriginal))
+    const next = clampToAreas({ x: from.x + dx, y: from.y + dy, width: bounds.width, height: bounds.height }, areas, undefined, oneLine)
     this.dragAt = next
     window.setBounds({ ...bounds, x: Math.round(next.x), y: Math.round(next.y) })
   }
@@ -172,8 +181,14 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     }
     this.emit('moving', false)
     if (moved) {
-      const x = Math.round(moved.x)
-      const y = Math.round(moved.y)
+      // Se guarda donde quedará de verdad: entero en un monitor (si quedó a caballo entre dos) y con
+      // al menos una línea a la vista; así lo guardado y lo que se ve coinciden.
+      const { overlay, targets } = this.settings.get()
+      const oneLine = overlayHeight(overlay.fontSize, 1, trackPlan(targets, overlay.showOriginal))
+      const width = window?.getBounds().width ?? overlay.width
+      const fitted = fitManualRect({ x: Math.round(moved.x), y: Math.round(moved.y), width, height: oneLine }, this.displays.all())?.rect
+      const x = Math.round(fitted?.x ?? moved.x)
+      const y = Math.round(fitted?.y ?? moved.y)
       this.settings.update({ overlay: { placement: 'manual', x, y } })
     }
   }
@@ -191,7 +206,9 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
    */
   private effectiveLines(workHeight: number): number {
     const { overlay, targets } = this.settings.get()
-    return linesPerTrack(overlay.fontSize, overlay.maxLines, trackPlan(targets, overlay.showOriginal), workHeight)
+    const plan = trackPlan(targets, overlay.showOriginal)
+    const lines = linesPerTrack(overlay.fontSize, overlay.maxLines, plan, workHeight)
+    return this.manualRoom === null ? lines : linesToFit(overlay.fontSize, lines, plan, this.manualRoom)
   }
 
   private applyStyle(): void {
@@ -220,22 +237,35 @@ export class OverlayController extends EventEmitter<OverlayEvents> {
     const display = desktop?.display ?? all.find((d) => d.isPrimary) ?? all[0]
     if (!display) return
 
-    const work = display.workArea
+    const { targets } = this.settings.get()
+    const plan = trackPlan(targets, overlay.showOriginal)
+    let work = display.workArea
     let width = Math.min(overlay.width, work.width)
+    // Posición manual: dentro de la pantalla aunque se guardara cerca del borde (o en un monitor que ya
+    // no está), pero solo hace falta que quepa una línea; debajo, las que entren (ver `manualRoom`).
+    let manual: DipRect | null = null
+    this.manualRoom = null
+    if (overlay.placement === 'manual') {
+      const oneLine = overlayHeight(overlay.fontSize, 1, plan)
+      const fitted = fitManualRect({ x: overlay.x, y: overlay.y, width, height: oneLine }, all)
+      if (fitted) {
+        work = fitted.display.workArea
+        manual = fitted.rect
+        width = manual.width
+        this.manualRoom = work.y + work.height - manual.y
+      }
+    }
     this.workHeight = work.height
     const lines = this.effectiveLines(work.height)
-    const { targets } = this.settings.get()
-    let height = Math.min(overlayHeight(overlay.fontSize, lines, trackPlan(targets, overlay.showOriginal)), work.height)
+    const height = Math.min(overlayHeight(overlay.fontSize, lines, plan), work.height)
     if (lines !== this.sentLines) this.applyStyle()
     let x: number
     let y: number
     let overlaps = false
 
-    if (overlay.placement === 'manual') {
-      // Dentro de la pantalla aunque se guardara cerca del borde (o en un monitor que ya no está).
-      const fitted = fitManualRect({ x: overlay.x, y: overlay.y, width, height }, all)?.rect ?? { x: overlay.x, y: overlay.y, width, height }
-      ;({ x, y, width, height } = fitted)
-      if (desktop) overlaps = intersects(fitted, desktop.rect)
+    if (manual) {
+      ;({ x, y } = manual)
+      if (desktop) overlaps = intersects({ x, y, width, height }, desktop.rect)
     } else if (desktop) {
       ;({ x, y, overlaps } = placeOutside(desktop.rect, work, { width, height }))
     } else {

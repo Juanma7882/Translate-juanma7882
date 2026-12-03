@@ -56,8 +56,12 @@ export function overlayHeight(fontSize: number, lines: number, plan: TrackPlan):
  * `MAX_SCREEN_FRACTION` del alto útil `workHeight`; si no, las que quepan, con un mínimo de una.
  */
 export function linesPerTrack(fontSize: number, maxLines: number, plan: TrackPlan, workHeight: number): number {
-  const cap = workHeight * MAX_SCREEN_FRACTION
+  return linesToFit(fontSize, maxLines, plan, workHeight * MAX_SCREEN_FRACTION)
+}
+
+/** Líneas por subtítulo (de `maxLines` hacia abajo, mínimo una) para que el overlay no pase de `maxHeight` píxeles. */
+export function linesToFit(fontSize: number, maxLines: number, plan: TrackPlan, maxHeight: number): number {
   let lines = Math.max(1, Math.floor(maxLines))
-  while (lines > 1 && overlayHeight(fontSize, lines, plan) > cap) lines--
+  while (lines > 1 && overlayHeight(fontSize, lines, plan) > maxHeight) lines--
   return lines
 }

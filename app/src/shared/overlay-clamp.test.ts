@@ -15,6 +15,11 @@ test('no se puede sacar por arriba ni por abajo', () => {
   assert.equal(clampToAreas({ x: 0, y: 5000, ...size }, [screen]).y, 1080 - MIN_VISIBLE)
 })
 
+test('por abajo puede quedar visible solo `minBottom` (el alto de una línea del overlay)', () => {
+  assert.equal(clampToAreas({ x: 0, y: 5000, ...size }, [screen], MIN_VISIBLE, 80).y, 1080 - 80)
+  assert.equal(clampToAreas({ x: 0, y: 1000, ...size }, [screen], MIN_VISIBLE, 80).y, 1000)
+})
+
 test('por los lados siempre queda un trozo visible', () => {
   assert.equal(clampToAreas({ x: -5000, y: 10, ...size }, [screen]).x, -size.width + MIN_VISIBLE)
   assert.equal(clampToAreas({ x: 9000, y: 10, ...size }, [screen]).x, 1920 - MIN_VISIBLE)
