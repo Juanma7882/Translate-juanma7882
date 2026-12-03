@@ -89,6 +89,9 @@ type Stamp = (u64, Option<SystemTime>);
 pub struct ModelManager {
     dir: PathBuf,
     verified: Mutex<HashMap<PathBuf, Stamp>>,
+    /// Serializa el cálculo de SHA-256: si llegan varias consultas a la vez, la primera verifica
+    /// y las demás reutilizan su resultado en vez de releer los mismos archivos en paralelo.
+    verifying: Mutex<()>,
     downloading: Mutex<HashSet<String>>,
 }
 
@@ -113,6 +116,7 @@ impl ModelManager {
         Self {
             dir: dir.into(),
             verified: Mutex::default(),
+            verifying: Mutex::default(),
             downloading: Mutex::default(),
         }
     }
@@ -309,6 +313,11 @@ impl ModelManager {
         if lock(&self.verified).get(&path) == Some(&stamp) {
             return true;
         }
+        let _verifying = lock(&self.verifying);
+        // Otra consulta pudo verificarlo mientras esperábamos.
+        if lock(&self.verified).get(&path) == Some(&stamp) {
+            return true;
+        }
         match sha256_file(&path) {
             Ok(digest) if digest == file.sha256 => {
                 lock(&self.verified).insert(path, stamp);
@@ -498,6 +507,25 @@ mod tests {
         let manager = ModelManager::new(&fx.dir); // proceso nuevo: vuelve a verificar
         assert_eq!(manager.state(&fx.spec), ModelState::Ready);
         manager.ensure(&fx.spec, &never(), &mut |_| {}).unwrap();
+    }
+
+    #[test]
+    fn concurrent_status_queries_all_see_the_model_ready_and_cache_the_verification() {
+        let fx = fixture("concurrent");
+        ModelManager::new(&fx.dir)
+            .ensure(&fx.spec, &never(), &mut |_| {})
+            .unwrap();
+
+        let manager = ModelManager::new(&fx.dir); // proceso nuevo: nada verificado todavía
+        std::thread::scope(|s| {
+            let queries: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| manager.state(&fx.spec)))
+                .collect();
+            for query in queries {
+                assert_eq!(query.join().unwrap(), ModelState::Ready);
+            }
+        });
+        assert_eq!(lock(&manager.verified).len(), fx.spec.files.len());
     }
 
     #[test]

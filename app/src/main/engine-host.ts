@@ -50,9 +50,12 @@ interface Pending {
 /** Órdenes que pueden tardar minutos y no deben cortarse por tiempo. */
 const UNBOUNDED: ReadonlySet<Command['type']> = new Set(['downloadModels'])
 
-/** Arrancar cargando modelos reales (OCR, traducción, voz) puede tardar bastante más que una orden normal. */
-const START_TIMEOUT_MS = 120_000
-const STARTS: ReadonlySet<Command['type']> = new Set(['startRegion', 'startAudio'])
+/**
+ * Órdenes lentas con límite amplio: arrancar carga modelos reales (OCR, traducción, voz), y la
+ * primera consulta de estado o inventario verifica el SHA-256 de cientos de MB por archivo.
+ */
+const SLOW_TIMEOUT_MS = 120_000
+const SLOW: ReadonlySet<Command['type']> = new Set(['startRegion', 'startAudio', 'modelStatus', 'modelInventory'])
 
 export class EngineHost extends EventEmitter<HostEvents> {
   private readonly options: EngineHostOptions
@@ -122,7 +125,7 @@ export class EngineHost extends EventEmitter<HostEvents> {
         : setTimeout(() => {
             this.pending.delete(id)
             reject(new Error(`engine did not answer "${command.type}" in time`))
-          }, STARTS.has(command.type) ? (this.options.requestTimeoutMs ?? START_TIMEOUT_MS) : this.requestTimeoutMs)
+          }, SLOW.has(command.type) ? (this.options.requestTimeoutMs ?? SLOW_TIMEOUT_MS) : this.requestTimeoutMs)
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer })
       child.postMessage({ ...command, id })
     })
