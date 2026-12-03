@@ -77,6 +77,10 @@ Los modelos no vienen incluidos: se descargan la primera vez que los necesitas, 
 2. **Elige la región** de la pantalla con el texto (no hace falta en «Solo audio»).
 3. **Pulsa Iniciar** en la pestaña Inicio o usa el atajo. La pestaña Inicio muestra el estado, el modo, la fuente de audio y el nivel del audio.
 
+Con «Cambiar posición» eliges dónde aparecen los subtítulos dibujando un recuadro. Si está en la mitad de abajo de la pantalla, la traducción se apoya en su borde inferior y crece hacia arriba, como un subtítulo normal; «Ver posición» lo vuelve a marcar. Así se ve la traducción justo debajo del subtítulo original de un vídeo:
+
+![Subtítulo original en inglés «What is this guy doing?» con su traducción «¿Qué está haciendo este tipo?» justo debajo](docs/images/ejemplo-subtitulos.png)
+
 ### Atajos
 
 Valores por defecto ([app/src/shared/settings.ts](app/src/shared/settings.ts)). Se cambian en Ajustes > Atajos; si otra aplicación ya usa uno, la app lo avisa.
